@@ -80,7 +80,7 @@
   <div class="tabs">
     <div class="tab active" data-tab="operacion">📊 Operación</div>
     <div class="tab" data-tab="finanzas">💰 Finanzas</div>
-    <div class="tab" data-tab="balance">📒 Balance</div>
+    <div class="tab" data-tab="balance">📒 Balance y Resultados</div>
     <div class="tab" data-tab="tl" style="color:#e6c45a;">🟡 Clientes propios (TL)</div>
     <div class="tab" style="display:none;" data-tab="proyeccion">🎯 Proyección</div>
     <div class="tab" data-tab="personal">🏠 Personal</div>
@@ -208,6 +208,16 @@
 
   <!-- BALANCE 8 COLUMNAS -->
   <div class="seccion" id="tab-balance">
+    <div class="panel" id="res-bloque">
+      <div class="titulo-seccion" style="margin-top:0;">📈 Estado de Resultados (informe EEFF de Marcela)</div>
+      <div class="panel-nota">Sube aquí el Excel mensual que te envía Marcela (hoja "EEFF sin CG"). Se lee en tu computador o celular; no se sube a ningún lado. Muestra ingresos, costos, gastos y el resultado de cada mes.</div>
+      <input id="res-archivo" type="file" accept=".xlsx,.xls" onchange="resLeerArchivo(this.files[0])" style="padding:6px 0;">
+      <button onclick="resLimpiar()" style="background:#fff;color:#b91c1c;border:1px solid #b91c1c;border-radius:10px;padding:6px 12px;font-weight:700;cursor:pointer;margin-left:8px;">Limpiar</button>
+      <div id="res-msg" class="panel-nota" style="color:#b91c1c;"></div>
+      <div id="res-cards"></div>
+      <div style="overflow-x:auto;"><table id="res-tabla" style="font-size:0.78rem;min-width:640px;"></table></div>
+      <div id="res-nota" class="panel-nota" style="margin-top:8px;"></div>
+    </div>
     <div class="banner-info">Sube el Excel que te envía Marcela y se arma solo el balance de 8 columnas, con el resultado: ¿ganancia o pérdida? El archivo se lee en tu computador o celular; no se sube a ningún lado.</div>
     <div class="panel">
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
@@ -1258,6 +1268,77 @@ function balPintar(){
   document.getElementById('bal-cuadre').innerHTML = (okMov && okSal) ? '✅ El balance cuadra (Débitos = Créditos y Saldo deudor = Saldo acreedor).' : `⚠️ El balance no cuadra: Débitos − Créditos = ${formatoPesos(T.d-T.c)}; Saldo deudor − Saldo acreedor = ${formatoPesos(T.sd-T.sa)}. Revisa que el Excel traiga todas las cuentas.`;
 }
 (function(){ try{ const f = JSON.parse(localStorage.getItem('muspel_bal_filas')||'[]'); if(Array.isArray(f) && f.length) _balFilas = f; const p = localStorage.getItem('muspel_bal_periodo'); window.addEventListener('DOMContentLoaded', function(){ const e = document.getElementById('bal-periodo'); if(e && p) e.value = p; balPintar(); }); }catch(e){} })();
+
+// ---- Estado de Resultados (EEFF de Marcela) ----
+let _res = null;
+function _resEsc(x){ return String(x==null?'':x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function resParsear(rows){
+  let h=-1;
+  for(let i=0;i<Math.min(rows.length,30);i++){ if(String(rows[i][0]).trim().toLowerCase()==='cuenta'){ h=i; break; } }
+  if(h<0) return null;
+  const cols=[]; rows[h].forEach((v,j)=>{ if(j>0 && String(v).trim() && !/acumul/i.test(String(v))) cols.push({j, n:String(v).trim()}); });
+  if(!cols.length) return null;
+  const filas=[];
+  for(let i=h+1;i<rows.length;i++){
+    const r=rows[i]; const raw=String(r[0]==null?'':r[0]); const t=raw.trim(); if(!t) continue;
+    const vals=cols.map(c=>{ const v=r[c.j]; return (v===''||v==null)?null:_balNum(v); });
+    const tiene=vals.some(v=>v!==null);
+    let tipo;
+    if(/^Totales\s/i.test(t)) tipo='total';
+    else if(/^(margen|resultado)/i.test(t)) tipo='margen';
+    else if(!tiene && /^\d\s*-/.test(t)) tipo='grupo';
+    else if(!tiene) tipo='sub';
+    else tipo='cuenta';
+    filas.push({t, tipo, vals});
+  }
+  return {cols:cols.map(c=>c.n), filas};
+}
+function resLeerArchivo(file){
+  if(!file) return; const msg=document.getElementById('res-msg'); msg.textContent='';
+  if(typeof XLSX==='undefined'){ msg.textContent='No pude cargar el lector de Excel. Revisa tu internet y recarga.'; return; }
+  const fr=new FileReader();
+  fr.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const nombre=wb.SheetNames.find(n=>/sin\s*cg/i.test(n)) || wb.SheetNames[0];
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[nombre],{header:1,defval:''});
+      const r=resParsear(rows);
+      if(!r||!r.filas.length){ msg.textContent='No reconocí el formato (busco una fila "Cuenta" con los meses). Mándame el archivo y lo ajusto.'; return; }
+      _res=r; try{ localStorage.setItem('muspel_res_eeff',JSON.stringify(r)); }catch(err){}
+      resPintar();
+    }catch(err){ msg.textContent='No pude leer el archivo: '+err.message; }
+  };
+  fr.readAsArrayBuffer(file);
+}
+function resLimpiar(){ _res=null; try{ localStorage.removeItem('muspel_res_eeff'); }catch(e){} document.getElementById('res-archivo').value=''; resPintar(); }
+function resPintar(){
+  const tb=document.getElementById('res-tabla'), cards=document.getElementById('res-cards'), nota=document.getElementById('res-nota');
+  if(!_res){ tb.innerHTML=''; cards.innerHTML=''; nota.textContent=''; return; }
+  const f=n=>n===null?'':formatoPesos(n);
+  const n=_res.cols.length, last=n-1;
+  const ult=_res.filas.filter(x=>x.tipo==='margen' && /^resultados?$/i.test(x.t))[0];
+  const ing=_res.filas.filter(x=>/^Totales\s+4/i.test(x.t))[0];
+  const cos=_res.filas.filter(x=>/^Totales\s+5/i.test(x.t))[0];
+  const gas=_res.filas.filter(x=>/^Totales\s+6/i.test(x.t))[0];
+  const card=(l,v,col)=>`<div class="card" style="border-top:4px solid ${col};"><div class="card-label">${l} — ${_resEsc(_res.cols[last])}</div><div class="card-value">${v===undefined?'—':formatoPesos(v.vals[last]||0)}</div></div>`;
+  let acum=0, ok=false; if(ult){ acum=ult.vals.reduce((a,b)=>a+(b||0),0); ok=true; }
+  cards.innerHTML='<div class="grid">'+card('Ingresos',ing,'var(--verde)')+card('Costos',cos,'#f59e0b')+card('Gastos adm.',gas,'#f59e0b')+card('Resultado',ult,(ult&&ult.vals[last]>=0)?'var(--verde)':'var(--rojo)')+'</div>';
+  let h='<thead><tr><th>Cuenta</th>'+_res.cols.map(c=>'<th class="num">'+_resEsc(c)+'</th>').join('')+'<th class="num">Total período</th></tr></thead><tbody>';
+  _res.filas.forEach(x=>{
+    const sum=x.vals.reduce((a,b)=>a+(b||0),0); const tiene=x.vals.some(v=>v!==null);
+    let st='';
+    if(x.tipo==='grupo') st='background:#e2e8f0;font-weight:800;';
+    else if(x.tipo==='sub') st='color:#475569;font-weight:700;';
+    else if(x.tipo==='total') st='font-weight:700;border-top:1px solid #94a3b8;';
+    else if(x.tipo==='margen') st='background:#1e293b;color:#fff;font-weight:800;';
+    const pad=x.tipo==='cuenta'?'padding-left:24px;':(x.tipo==='sub'?'padding-left:10px;':'');
+    h+=`<tr style="${st}"><td style="${pad}">${_resEsc(x.t.replace(/^Totales\s+/i,'Total '))}</td>`+x.vals.map(v=>`<td class="num">${f(v)}</td>`).join('')+`<td class="num">${tiene?formatoPesos(sum):''}</td></tr>`;
+  });
+  tb.innerHTML=h+'</tbody>';
+  nota.textContent='Cada mes muestra solo lo de ese mes. La columna "Total período" la calcula el panel sumando los meses (no usa la columna Acumulado del Excel, para no contar doble).';
+}
+(function(){ try{ const r=JSON.parse(localStorage.getItem('muspel_res_eeff')||'null'); if(r&&r.filas){ _res=r; window.addEventListener('DOMContentLoaded',resPintar); if(document.readyState!=='loading') resPintar(); } }catch(e){} })();
+
 
 cargarPctRetiroGuardados();
 cargarDatos();
