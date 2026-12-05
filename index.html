@@ -1268,7 +1268,13 @@ function horaEntregaTxt(ts, estado, soloHoy){
   if(!n || n<1000000000000) return '';
   // soloHoy: si la marca no es de HOY (ej. la hora en que se cargó la ruta anoche), no se muestra una hora falsa
   if(soloHoy){ try{ var _d=function(t){ return new Date(t).toLocaleDateString('en-CA',{timeZone:'America/Santiago'}); }; if(_d(n)!==_d(Date.now())) return ''; }catch(e){} }
-  try{ return new Date(n).toLocaleTimeString('es-CL',{timeZone:'America/Santiago',hour:'2-digit',minute:'2-digit',hour12:false}); }catch(e){ return ''; }
+  try{
+    // 05-12-2026: se muestra con a.m./p.m. (ej. 08:52 a.m. / 08:52 p.m.) para que no se confunda
+    var _t=new Date(n).toLocaleTimeString('es-CL',{timeZone:'America/Santiago',hour:'2-digit',minute:'2-digit',hour12:false});
+    var _m=_t.match(/(\d{1,2})\D+(\d{2})/); if(!_m) return _t;
+    var _h=parseInt(_m[1],10)%24, _suf=_h>=12?'p.m.':'a.m.', _h12=_h%12; if(_h12===0) _h12=12;
+    return ('0'+_h12).slice(-2)+':'+_m[2]+' '+_suf;
+  }catch(e){ return ''; }
 }
 function buscarCliente(){
   var input = document.getElementById('buscar-cliente-input');
