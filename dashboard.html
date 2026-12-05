@@ -82,7 +82,7 @@
     <div class="tab" data-tab="finanzas">💰 Finanzas</div>
     <div class="tab" data-tab="balance">📒 Balance y Resultados</div>
     <div class="tab" data-tab="tl" style="color:#e6c45a;">🟡 Clientes propios (TL)</div>
-    <div class="tab" style="display:none;" data-tab="proyeccion">🎯 Proyección</div>
+    <div class="tab" data-tab="proyeccion">🎯 Proyección</div>
     <div class="tab" data-tab="personal">🏠 Personal</div>
   </div>
 </div>
@@ -245,6 +245,25 @@
 
   <!-- PROYECCIÓN -->
   <div class="seccion" id="tab-proyeccion">
+    <div class="panel plata-oculta" id="proy-anual">
+      <div class="titulo-seccion" style="margin-top:0;">📅 Proyección anual 2027 (ALAS)</div>
+      <div class="panel-nota">Cambia las órdenes de cualquier mes y todo se recalcula solo. Los montos son netos (sin IVA), antes del descuento de arriendo del vehículo. Se guarda en este navegador.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:8px 0;">
+        <label style="font-size:0.8rem;font-weight:700;">Valor por orden (pesos)
+          <input id="pa-valor" type="number" value="2070" oninput="paCalc()" style="display:block;padding:8px;border:1px solid #cbd5e1;border-radius:8px;width:130px;">
+        </label>
+        <label style="font-size:0.8rem;font-weight:700;">Bono de efectividad por orden
+          <select id="pa-bono" onchange="paCalc()" style="display:block;padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
+            <option value="0">Sin bono (menos de 95%)</option><option value="50">95% a 96%: +50 pesos</option><option value="115">96% a 97%: +115 pesos</option><option value="230">97% o más: +230 pesos</option>
+          </select>
+        </label>
+        <button onclick="paOjo()" id="pa-ojo" style="background:#fff;color:#1e293b;border:1px solid #94a3b8;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;">👁 Ver montos</button>
+        <button onclick="paReset()" style="background:#fff;color:#b91c1c;border:1px solid #b91c1c;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;">Volver a la base</button>
+      </div>
+      <div id="pa-cards"></div>
+      <div style="overflow-x:auto;"><table style="font-size:0.8rem;min-width:520px;"><thead><tr><th>Mes</th><th>Por qué</th><th class="num">Órdenes</th><th class="num">Neto</th></tr></thead><tbody id="pa-tbody"></tbody></table></div>
+      <div id="pa-nota" class="panel-nota" style="margin-top:8px;"></div>
+    </div>
     <div class="banner-info">Simulador general: ajusta las órdenes y el valor por orden para ver distintos escenarios de ingreso mensual.</div>
     <div class="panel">
       <div class="titulo-seccion" style="margin-top:0;">Supuestos (ajustables)</div>
@@ -1339,6 +1358,37 @@ function resPintar(){
 }
 (function(){ try{ const r=JSON.parse(localStorage.getItem('muspel_res_eeff')||'null'); if(r&&r.filas){ _res=r; window.addEventListener('DOMContentLoaded',resPintar); if(document.readyState!=='loading') resPintar(); } }catch(e){} })();
 
+
+// ---- Proyección anual 2027 ----
+const PA_BASE = [
+  ['Enero','Verano, normal',900],['Febrero','Valle',800],['Marzo','Valle, vuelta a clases',900],['Abril','Valle',850],
+  ['Mayo','Valle, Día de la Madre',950],['Junio','Cyber de invierno',1700],['Julio','Sobra de junio',1100],['Agosto','Valle',850],
+  ['Septiembre','Fiestas patrias',1150],['Octubre','Cyber',1850],['Noviembre','Black',1500],['Diciembre','Navidad',1900]
+];
+function paCargar(){ try{ const a=JSON.parse(localStorage.getItem('muspel_proy_anual')||'null'); if(Array.isArray(a)&&a.length===12) return a; }catch(e){} return PA_BASE.map(x=>x[2]); }
+function paGuardar(a){ try{ localStorage.setItem('muspel_proy_anual', JSON.stringify(a)); }catch(e){} }
+function paOrdenes(){ return PA_BASE.map((x,i)=>{ const el=document.getElementById('pa-o'+i); const v=el?parseInt(el.value,10):NaN; return isNaN(v)||v<0?0:v; }); }
+function paPintarTabla(){
+  const a=paCargar();
+  document.getElementById('pa-tbody').innerHTML = PA_BASE.map((x,i)=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td class="num"><input id="pa-o${i}" type="number" min="0" value="${a[i]}" oninput="paCalc()" style="width:84px;padding:5px;border:1px solid #cbd5e1;border-radius:6px;text-align:right;"></td><td class="num plata" id="pa-n${i}"></td></tr>`).join('') + '<tr style="background:#1e293b;color:#fff;font-weight:800;"><td>AÑO</td><td></td><td class="num" id="pa-to"></td><td class="num plata" id="pa-tn"></td></tr>';
+  paCalc();
+}
+function paCalc(){
+  const o=paOrdenes(); paGuardar(o);
+  const v=(parseFloat(document.getElementById('pa-valor').value)||0)+(parseInt(document.getElementById('pa-bono').value,10)||0);
+  let to=0, tn=0;
+  o.forEach((x,i)=>{ const n=Math.round(x*v); to+=x; tn+=n; document.getElementById('pa-n'+i).textContent=formatoPesos(n); });
+  document.getElementById('pa-to').textContent=to.toLocaleString('es-CL');
+  document.getElementById('pa-tn').textContent=formatoPesos(tn);
+  const c=(l,val,col)=>`<div class="card" style="border-top:4px solid ${col};"><div class="card-label">${l}</div><div class="card-value plata">${formatoPesos(val)}</div></div>`;
+  const mx=o.indexOf(Math.max.apply(null,o));
+  document.getElementById('pa-cards').innerHTML='<div class="grid">'+c('Año (neto)',tn,'var(--verde)')+c('Escenario flojo (−20%)',Math.round(tn*0.8),'#f59e0b')+c('Escenario bueno (+20%)',Math.round(tn*1.2),'var(--azul2)')+'</div>';
+  document.getElementById('pa-nota').textContent='Total: '+to.toLocaleString('es-CL')+' órdenes en el año. Mes más fuerte: '+PA_BASE[mx][0]+'. Valor usado por orden: '+v+' pesos (incluye el bono elegido).';
+}
+function paOjo(){ const t=document.getElementById('proy-anual'); const ocultar=!t.classList.contains('plata-oculta'); t.classList.toggle('plata-oculta',ocultar); document.getElementById('pa-ojo').textContent=ocultar?'👁 Ver montos':'🙈 Ocultar montos'; }
+function paReset(){ try{ localStorage.removeItem('muspel_proy_anual'); }catch(e){} paPintarTabla(); }
+document.addEventListener('DOMContentLoaded', paPintarTabla);
+if(document.readyState!=='loading') paPintarTabla();
 
 cargarPctRetiroGuardados();
 cargarDatos();
