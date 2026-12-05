@@ -6658,6 +6658,7 @@ function tlTarjeta(o){
   } else {
     h += B('btn-outline','↺',"tlCambiarEstado('"+o.id+"','en_ruta')",'Volver a en ruta');
   }
+  h += B('btn-outline','📝',"tlEditarObs('"+o.id+"')",'Dejar observación');
   if(o.foto_url) h += B('btn-outline','📷',"tlVerFoto('"+o.id+"')",'Ver foto de quien recibió');
   else if(e==='entregado') h += B('btn-outline','📷＋',"tlAbrirEntrega('"+o.id+"',1)",'Agregar foto de quien recibió');
   h += '</div></div>';
@@ -6758,13 +6759,20 @@ function tlItemsRuta(){
   tlCargarCache_si_vacio();
   var hoy = tlHoy();
   return tlOrdenes.filter(function(o){
-    if(o.num_ruta==='' || o.num_ruta==null || isNaN(Number(o.num_ruta))) return false;
+    var sinNum = (o.num_ruta==='' || o.num_ruta==null || isNaN(Number(o.num_ruta)));
     var e = tlMapaEstado(o);
+    if(sinNum && e!=='en_ruta') return false;
     return o.fecha_ruta===hoy || e==='retirado' || e==='en_ruta';
   }).map(function(o){
-    return {id:'tl:'+o.id, tl:true, o:o, estado:tlEstadoRuta(o), comuna:o.comuna||'Osorno', numRuta:Number(o.num_ruta),
+    return {id:'tl:'+o.id, tl:true, o:o, estado:tlEstadoRuta(o), comuna:o.comuna||'Osorno', numRuta:(o.num_ruta===''||o.num_ruta==null||isNaN(Number(o.num_ruta)))?null:Number(o.num_ruta),
             nombre:o.destinatario, dir:o.direccion, folio:'', codigo:'', tipo:'Principal'};
   });
+}
+function tlEditarObs(id){
+  var o = tlOrdenes.find(function(x){ return x.id===id; }); if(!o) return;
+  var t = prompt('Observación para esta orden:', o.obs||''); if(t===null) return;
+  o.obs = String(t).trim(); o.actualizado = new Date().toISOString();
+  tlGuardarCache(); tlRender(); tlSubirOrdenes([o]);
 }
 function tlTarjetaRuta(p){ return tlTarjeta(p.o); }
 function tlEsFilaRuta(row, idx){
