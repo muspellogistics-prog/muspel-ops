@@ -2975,9 +2975,21 @@ var modalOrdenId = null;
 function linkificarTexto(texto){
   var escapado = String(texto||'')
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  return escapado.replace(/(https?:\/\/[^\s<]+)/g, function(url){
-    return '<a href="'+url+'" target="_blank" onclick="event.stopPropagation()" style="color:#6b21a8;text-decoration:underline;word-break:break-all;">'+url+'</a>';
-  });
+  // 06-12-2026: los teléfonos que el cliente deja para contacto (ej. +56 9 1234 5678,
+  // 912345678, 9 1234 5678) quedan tocables: 📞 llama y 💬 abre WhatsApp. Primero se separan
+  // los links (https://...) para no tocar números que estén dentro de una URL.
+  return escapado.split(/(https?:\/\/[^\s<]+)/g).map(function(trozo, i){
+    if(i % 2 === 1){
+      return '<a href="'+trozo+'" target="_blank" onclick="event.stopPropagation()" style="color:#6b21a8;text-decoration:underline;word-break:break-all;">'+trozo+'</a>';
+    }
+    return trozo.replace(/(^|[^\d])((?:\+?56[\s-]?)?9[\s-]?\d{4}[\s-]?\d{4})(?!\d)/g, function(m, pre, tel){
+      var n = normalizarTelChile(tel);
+      if(n.length !== 11) return m;
+      return pre + '<span style="white-space:nowrap;">'+tel+' '
+        + '<a href="tel:+'+n+'" onclick="event.stopPropagation()" title="Llamar" style="text-decoration:none;">📞</a> '
+        + '<a href="https://wa.me/'+n+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="WhatsApp" style="text-decoration:none;">💬</a></span>';
+    });
+  }).join('');
 }
 
 function abrirModal(id){
