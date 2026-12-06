@@ -1297,6 +1297,7 @@ function resParsear(rows){
   if(h<0) return null;
   const cols=[]; rows[h].forEach((v,j)=>{ if(j>0 && String(v).trim() && !/acumul/i.test(String(v))) cols.push({j, n:String(v).trim()}); });
   if(!cols.length) return null;
+  let cum=false; for(let k=Math.max(0,h-3);k<=h;k++){ let nn=0; (rows[k]||[]).forEach(x=>{ if(/^saldo\s+a\b/i.test(String(x).trim())) nn++; }); if(nn>=2) cum=true; }
   const filas=[];
   for(let i=h+1;i<rows.length;i++){
     const r=rows[i]; const raw=String(r[0]==null?'':r[0]); const t=raw.trim(); if(!t) continue;
@@ -1308,9 +1309,11 @@ function resParsear(rows){
     else if(!tiene && /^\d\s*-/.test(t)) tipo='grupo';
     else if(!tiene) tipo='sub';
     else tipo='cuenta';
-    filas.push({t, tipo, vals});
+    let tot;
+    if(cum && tiene){ const cv=vals.map(x=>x===null?0:x); tot=cv[cv.length-1]; for(let q=cv.length-1;q>=1;q--) vals[q]=cv[q]-cv[q-1]; vals[0]=cv[0]; }
+    filas.push({t, tipo, vals, tot});
   }
-  return {cols:cols.map(c=>c.n), filas};
+  return {cols:cols.map(c=>c.n), filas, cum, v:2};
 }
 function resLeerArchivo(file){
   if(!file) return; const msg=document.getElementById('res-msg'); msg.textContent='';
@@ -1340,11 +1343,11 @@ function resPintar(){
   const cos=_res.filas.filter(x=>/^Totales\s+5/i.test(x.t))[0];
   const gas=_res.filas.filter(x=>/^Totales\s+6/i.test(x.t))[0];
   const card=(l,v,col)=>`<div class="card" style="border-top:4px solid ${col};"><div class="card-label">${l} — ${_resEsc(_res.cols[last])}</div><div class="card-value">${v===undefined?'—':formatoPesos(v.vals[last]||0)}</div></div>`;
-  let acum=0, ok=false; if(ult){ acum=ult.vals.reduce((a,b)=>a+(b||0),0); ok=true; }
+  let acum=0, ok=false; if(ult){ acum=(ult.tot!==undefined)?ult.tot:ult.vals.reduce((a,b)=>a+(b||0),0); ok=true; }
   cards.innerHTML='<div class="grid">'+card('Ingresos',ing,'var(--verde)')+card('Costos',cos,'#f59e0b')+card('Gastos adm.',gas,'#f59e0b')+card('Resultado',ult,(ult&&ult.vals[last]>=0)?'var(--verde)':'var(--rojo)')+'</div>';
   let h='<thead><tr><th>Cuenta</th>'+_res.cols.map(c=>'<th class="num">'+_resEsc(c)+'</th>').join('')+'<th class="num">Total período</th></tr></thead><tbody>';
   _res.filas.forEach(x=>{
-    const sum=x.vals.reduce((a,b)=>a+(b||0),0); const tiene=x.vals.some(v=>v!==null);
+    const sum=(x.tot!==undefined)?x.tot:x.vals.reduce((a,b)=>a+(b||0),0); const tiene=x.vals.some(v=>v!==null);
     let st='';
     if(x.tipo==='grupo') st='background:#e2e8f0;font-weight:800;';
     else if(x.tipo==='sub') st='color:#475569;font-weight:700;';
@@ -1354,9 +1357,9 @@ function resPintar(){
     h+=`<tr style="${st}"><td style="${pad}">${_resEsc(x.t.replace(/^Totales\s+/i,'Total '))}</td>`+x.vals.map(v=>`<td class="num">${f(v)}</td>`).join('')+`<td class="num">${tiene?formatoPesos(sum):''}</td></tr>`;
   });
   tb.innerHTML=h+'</tbody>';
-  nota.textContent='Cada mes muestra solo lo de ese mes. La columna "Total período" la calcula el panel sumando los meses (no usa la columna Acumulado del Excel, para no contar doble).';
+  nota.textContent=_res.cum?'El Excel viene como saldo acumulado: el panel calcula cada mes por diferencia. "Total período" es el acumulado a la fecha.':'Cada mes muestra solo lo de ese mes. La columna "Total período" la calcula el panel sumando los meses (no usa la columna Acumulado del Excel, para no contar doble).';
 }
-(function(){ try{ const r=JSON.parse(localStorage.getItem('muspel_res_eeff')||'null'); if(r&&r.filas){ _res=r; window.addEventListener('DOMContentLoaded',resPintar); if(document.readyState!=='loading') resPintar(); } }catch(e){} })();
+(function(){ try{ const r=JSON.parse(localStorage.getItem('muspel_res_eeff')||'null'); if(r&&r.filas&&r.v===2){ _res=r; window.addEventListener('DOMContentLoaded',resPintar); if(document.readyState!=='loading') resPintar(); } }catch(e){} })();
 
 
 // ---- Proyección anual 2027 ----
