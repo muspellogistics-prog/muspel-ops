@@ -5031,6 +5031,15 @@ function nombreSaludo(nombre){
   if(p2 && NOMBRES_COMPUESTOS[p1] && NOMBRES_COMPUESTOS[p1].indexOf(p2) !== -1) return partes[0]+' '+partes[1];
   return partes[0];
 }
+// 06-12-2026: devuelve 'domingo' o 'feriado' si hoy es un día en que Muspel trabaja pero hay que
+// confirmar primero que alguien reciba; si no, ''. Feriados trabajados: agregar fechas AAAA-MM-DD aquí.
+var FERIADOS_CONFIRMAR = ['2026-12-08'];
+function diaEspecialConfirmar(d){
+  var y=d.getFullYear(), m=('0'+(d.getMonth()+1)).slice(-2), dd=('0'+d.getDate()).slice(-2);
+  if(FERIADOS_CONFIRMAR.indexOf(y+'-'+m+'-'+dd)!==-1) return 'feriado';
+  if(d.getDay()===0) return 'domingo';
+  return '';
+}
 function armarLinkWhatsApp(p){
   var telLimpio = normalizarTelChile(p.tel);
   if(!telLimpio) return null;
@@ -5068,6 +5077,18 @@ function armarLinkWhatsApp(p){
   // ni la palabra "intento".
   var esReintento = !!p.repetidoDeHistorial;
   var mensajeWa;
+  // 06-12-2026: DOMINGO o FERIADO en que Muspel trabaja -> primero se confirma si habrá alguien para recibir
+  // (texto de Kathy). Solo entregas; retiros e intercambios siguen con su mensaje normal.
+  var diaEsp = diaEspecialConfirmar(new Date());
+  if(diaEsp && !p.esRetiro && !p.intercambio){
+    var saludoEsp = saludoSegunHora(); saludoEsp = saludoEsp.charAt(0).toUpperCase()+saludoEsp.slice(1);
+    var rutaEsp = (proximaRuta && proximaRuta.dia) ? 'el '+proximaRuta.dia : (rutaTxt || 'la próxima fecha que tengamos ruta agendada por esa zona');
+    var msgEsp = saludoEsp+', '+saludoNombre+'. Le escribimos de Muspel por la entrega de su pedido de '+marcaPedido+'. '
+      + 'Hoy llevaremos su pedido y, entendiendo que es '+diaEsp+', queremos confirmar si habrá alguien que pueda recibirlo. '
+      + 'Si no es posible, se dejará para el próximo día de ruta en '+(esOsorno?'Osorno':String(p.comuna||'su localidad'))+', '+rutaEsp+'. '
+      + 'Quedamos atentos, muchas gracias.';
+    return 'https://wa.me/'+telLimpio+'?text='+encodeURIComponent(msgEsp);
+  }
   var saludoIni = 'Hola, '+saludoSegunHora()+', ';
   var llamada = '*Le llamaremos al estar cerca, agradecemos responder la llamada*.';
   var cierre = '¡Muchas gracias! Nos vemos pronto.';
@@ -6631,7 +6652,7 @@ function tlTarjeta(o){
   h += '<div style="font-size:0.7rem;font-weight:800;color:#8a6508;margin-bottom:1px;"><span style="background:#b8860b;color:#fff;border-radius:6px;padding:1px 6px;">TL</span> 🏪 '+tlEsc(o.cliente)+(o.n_pedido?' · '+tlEsc(o.n_pedido):'')+'</div>';
   h += '<div class="paquete-dir"><a class="dir-maps" href="'+mapa+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">🗺️ '+tlEsc(o.direccion)+', '+tlEsc(o.comuna||'Osorno')+'</a>'+(o.telefono?' · '+tlEsc(o.telefono):'')+'</div>';
   h += '<div class="paquete-codigo">'+tlEsc(o.id)+' <span class="badge '+(e==='entregado'?'badge-verde':e==='devuelto'?'badge-rojo':(e==='retorno'||e==='daniado')?'badge-naranja':'badge-gris')+'">'+est.ico+' '+est.txt+'</span> <span style="font-size:0.65rem;font-weight:700;color:'+(ramal?'var(--naranja)':'var(--azul2)')+';">'+(ramal?'🛣 Ramal':'🏙 Principal')+'</span> <span style="font-size:0.65rem;font-weight:700;color:#6b5206;">· Talla '+tlEsc(o.talla||'S')+'</span></div>';
-  if(o.obs) h += '<div style="margin-top:4px;background:#ede9fe;border:1px solid #a855f7;border-radius:6px;padding:4px 8px;font-size:0.8rem;font-weight:700;color:#6b21a8;word-break:break-word;">📝 '+linkificarTexto(o.obs)+'</div>';
+  if(o.obs) h += '<div style="font-size:0.75rem;color:#6b5206;margin-top:4px;">📝 '+tlEsc(o.obs)+'</div>';
   if((e==='no_entregado'||e==='retorno'||e==='daniado'||e==='devuelto') && o.motivo) h += '<div style="margin-top:4px;background:#fef2f2;border:1px solid #fca5a5;border-radius:6px;padding:4px 8px;font-size:0.82rem;font-weight:700;color:#b91c1c;">Motivo: '+tlEsc(o.motivo)+'</div>';
   if(e==='entregado' && o.hora_entrega) h += '<div style="font-size:0.72rem;color:#1a7a4a;margin-top:4px;">Entregada '+tlEsc(o.fecha_entrega)+' a las '+tlEsc(o.hora_entrega)+'</div>';
   if(e==='entregado' && (o.recibe_nombre||o.recibe_rut)) h += '<div style="font-size:0.78rem;color:#1a5c3a;margin-top:3px;font-weight:700;">🪪 Recibió: '+tlEsc(o.recibe_nombre||'')+(o.recibe_rut?' · RUT '+tlEsc(o.recibe_rut):'')+'</div>';
@@ -6658,7 +6679,6 @@ function tlTarjeta(o){
   } else {
     h += B('btn-outline','↺',"tlCambiarEstado('"+o.id+"','en_ruta')",'Volver a en ruta');
   }
-  h += B('btn-outline solo-comercial','📝',"tlEditarObs('"+o.id+"')",'Dejar observación');
   if(o.foto_url) h += B('btn-outline','📷',"tlVerFoto('"+o.id+"')",'Ver foto de quien recibió');
   else if(e==='entregado') h += B('btn-outline','📷＋',"tlAbrirEntrega('"+o.id+"',1)",'Agregar foto de quien recibió');
   h += '</div></div>';
@@ -6759,29 +6779,13 @@ function tlItemsRuta(){
   tlCargarCache_si_vacio();
   var hoy = tlHoy();
   return tlOrdenes.filter(function(o){
-    var sinNum = (o.num_ruta==='' || o.num_ruta==null || isNaN(Number(o.num_ruta)));
+    if(o.num_ruta==='' || o.num_ruta==null || isNaN(Number(o.num_ruta))) return false;
     var e = tlMapaEstado(o);
-    if(sinNum && e!=='en_ruta') return false;
     return o.fecha_ruta===hoy || e==='retirado' || e==='en_ruta';
   }).map(function(o){
-    return {id:'tl:'+o.id, tl:true, o:o, estado:tlEstadoRuta(o), comuna:o.comuna||'Osorno', numRuta:(o.num_ruta===''||o.num_ruta==null||isNaN(Number(o.num_ruta)))?null:Number(o.num_ruta),
+    return {id:'tl:'+o.id, tl:true, o:o, estado:tlEstadoRuta(o), comuna:o.comuna||'Osorno', numRuta:Number(o.num_ruta),
             nombre:o.destinatario, dir:o.direccion, folio:'', codigo:'', tipo:'Principal'};
   });
-}
-function tlEditarObs(id){
-  var o = tlOrdenes.find(function(x){ return x.id===id; }); if(!o) return;
-  var caja = document.getElementById('tl-motivo-'+id); if(!caja) return;
-  caja.innerHTML = '<div style="margin-top:8px;padding:8px;border:1.5px solid #a855f7;border-radius:8px;background:#faf5ff;" onclick="event.stopPropagation()">'
-    + '<div style="font-size:0.78rem;font-weight:800;color:#6b21a8;">📝 Observación para Cristian (puedes pegar la ubicación: se podrá tocar)</div>'
-    + '<textarea id="tl-obs-in-'+id+'" rows="3" style="width:100%;box-sizing:border-box;margin-top:6px;padding:6px;border:1px solid #c4b5fd;border-radius:6px;font-size:0.85rem;"></textarea>'
-    + '<div style="display:flex;gap:6px;margin-top:6px;"><button class="btn btn-primary btn-sm" onclick="tlGuardarObs(\''+id+'\')">💾 Guardar</button><button class="btn btn-outline btn-sm" onclick="tlRender()">✖ Cancelar</button></div></div>';
-  var ta = document.getElementById('tl-obs-in-'+id); if(ta){ ta.value = o.obs||''; ta.focus(); }
-}
-function tlGuardarObs(id){
-  var o = tlOrdenes.find(function(x){ return x.id===id; }); if(!o) return;
-  var ta = document.getElementById('tl-obs-in-'+id); if(!ta) return;
-  o.obs = ta.value.trim(); o.actualizado = new Date().toISOString();
-  tlGuardarCache(); tlRender(); tlSubirOrdenes([o]);
 }
 function tlTarjetaRuta(p){ return tlTarjeta(p.o); }
 function tlEsFilaRuta(row, idx){
