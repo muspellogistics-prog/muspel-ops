@@ -964,6 +964,10 @@ function normTexto(t){
 function claveGrupoOrden(p){
   var fb = getFolioBase(p && p.folio);
   if(!fb) return fb;
+  // CORREGIDO 09-12-2026: un folio numérico con o sin ceros a la izquierda es la MISMA orden
+  // (ej. "083145714000" y "83145714000" — Sheets/Excel a veces se comen el cero). Antes se
+  // contaban como 2 órdenes distintas y salía el ⭐ "Misma dirección que otra orden distinta".
+  if(/^\d+$/.test(fb)) fb = fb.replace(/^0+/, '') || fb;
   if(esWomPaquete(p)) return fb + '|' + normTexto(p.nombre) + '|' + normTexto(p.dir);
   // CORREGIDO 09-12-2026: los folios de FPP terminan en "-NN" (ej. FPP-DIC26-59) y eso
   // NO es un bulto: cada folio es un cliente distinto. Antes se juntaban todos en una sola
