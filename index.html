@@ -965,6 +965,10 @@ function claveGrupoOrden(p){
   var fb = getFolioBase(p && p.folio);
   if(!fb) return fb;
   if(esWomPaquete(p)) return fb + '|' + normTexto(p.nombre) + '|' + normTexto(p.dir);
+  // CORREGIDO 09-12-2026: los folios de FPP terminan en "-NN" (ej. FPP-DIC26-59) y eso
+  // NO es un bulto: cada folio es un cliente distinto. Antes se juntaban todos en una sola
+  // tarjeta y los números de ruta quedaban desordenados.
+  if(/^FPP-/i.test(String(p.folio || ''))) return String(p.folio).trim();
   return fb;
 }
 // AGREGADO 06-10-2026 — DIRECCIÓN REPETIDA EN ÓRDENES DISTINTAS (⭐)
