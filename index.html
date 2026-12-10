@@ -1284,6 +1284,13 @@ function horaEntregaTxt(ts, estado, soloHoy){
     return ('0'+_h12).slice(-2)+':'+_m[2]+' '+_suf;
   }catch(e){ return ''; }
 }
+function ubicBusq(obs, dir, comuna){
+  try{
+    var u = ubicDeObs(obs); if(u) return {url:u.url, otra:false};
+    var k = ubicClave(dir, comuna); var o = k ? ubicMapa()[k] : null;
+    return o ? {url:o.url, otra:true} : null;
+  }catch(e){ return null; }
+}
 function buscarCliente(){
   var input = document.getElementById('buscar-cliente-input');
   var out = document.getElementById('buscar-cliente-resultado');
@@ -1306,11 +1313,11 @@ function buscarCliente(){
     }
     var res = [];
     paquetes.forEach(function(p){
-      if(calza(p.nombre, p.tel, p.folio, p.codigo, p.dir)) res.push({hoy:true, fecha:'HOY', nombre:p.nombre, folio:p.folio||p.codigo, dir:p.dir, estado:p.estado, motivo:p.motivo||'', tel:p.tel||'', b2b:p.b2b||'', hora:horaEntregaTxt(p.ts_estado||p.ts,p.estado,true)});
+      if(calza(p.nombre, p.tel, p.folio, p.codigo, p.dir)) res.push({hoy:true, fecha:'HOY', nombre:p.nombre, folio:p.folio||p.codigo, dir:p.dir, estado:p.estado, motivo:p.motivo||'', tel:p.tel||'', b2b:p.b2b||'', hora:horaEntregaTxt(p.ts_estado||p.ts,p.estado,true), obs:p.observacion||'', ub:ubicBusq(p.observacion,p.dir,p.comuna)});
     });
     historialFilasRemotas.forEach(function(f){
       if(!f) return;
-      if(calza(f[3], f[12], f[2], f[1], f[4])) res.push({fecha:String(f[0]||''), nombre:f[3]||'', folio:f[2]||f[1]||'', dir:f[4]||'', estado:String(f[7]||''), motivo:f[8]||'', tel:f[12]||'', b2b:f[9]||'', repartidor:f[19]||'', hora:horaEntregaTxt(f[20],String(f[7]||''))});
+      if(calza(f[3], f[12], f[2], f[1], f[4])) res.push({fecha:String(f[0]||''), nombre:f[3]||'', folio:f[2]||f[1]||'', dir:f[4]||'', estado:String(f[7]||''), motivo:f[8]||'', tel:f[12]||'', b2b:f[9]||'', repartidor:f[19]||'', hora:horaEntregaTxt(f[20],String(f[7]||'')), obs:f[16]||'', ub:ubicBusq(f[16],f[4],f[5])});
     });
     // 24-11-2026: también busca en las órdenes TL (por nombre, teléfono, dirección, pedido, quien recibió o su RUT)
     var tlRes = [];
@@ -1333,6 +1340,8 @@ function buscarCliente(){
         + (r.tel?'<div style="color:#475569;">📞 '+r.tel+'</div>':'')
         + (r.motivo?'<div style="color:var(--rojo);">Motivo: '+r.motivo+'</div>':'')
         + (r.repartidor?'<div style="color:#475569;">🚚 '+r.repartidor+'</div>':'')
+        + (r.ub?'<div style="color:#1a5c3a;font-weight:700;">🗺️ Ubicación guardada'+(r.ub.otra?' (de otro pedido en esta dirección)':'')+': <a href="'+escHtml(r.ub.url)+'" target="_blank" rel="noopener">Abrir en Google Maps</a></div>':'')
+        + (r.obs&&String(r.obs).trim()?'<div style="color:#475569;">📝 '+escHtml(String(r.obs).replace(/\s+/g,' ').trim().slice(0,260))+'</div>':'')
         + '</div>';
     });
     if(res.length > 60) html += '<div style="color:#64748b;">… y '+(res.length-60)+' más. Escribe algo más específico.</div>';
