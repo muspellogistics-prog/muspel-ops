@@ -36,6 +36,7 @@
   .titulo-seccion{font-size:1.05rem;font-weight:800;color:var(--azul);margin:22px 0 10px;display:flex;align-items:center;gap:8px;}
   .panel{background:#fff;border-radius:12px;padding:18px;box-shadow:var(--sombra);margin-bottom:16px;}
   .plata-oculta .plata,.plata-oculta .card-value,.plata-oculta #tabla-facturacion td.num:nth-child(n+3),.plata-oculta #tabla-flujo-real td.num{filter:blur(7px);user-select:none;}
+  .gest-oculto .gest-m{filter:blur(7px);user-select:none;}
   .fila-banner-ojo{display:flex;gap:10px;align-items:stretch;margin-bottom:16px;}
   .fila-banner-ojo .banner-info{flex:1;margin-bottom:0;}
   #ojo-plata,#ojo-tl{white-space:nowrap;border:1px solid #cbd5e1;background:#f1f5f9;color:#1e3a5f;border-radius:12px;padding:6px 14px;font-size:0.85rem;font-weight:700;cursor:pointer;}
@@ -208,6 +209,31 @@
 
   <!-- BALANCE 8 COLUMNAS -->
   <div class="seccion" id="tab-balance">
+    <div class="gest-oculto" id="gest-bloque">
+      <div class="fila-banner-ojo"><div class="banner-info">📊 <b>Resumen de gestión, al día.</b> Se arma solo con tu Sheets (Cierres, Costos y liquidaciones de ALAS). Es una vista para decidir, <b>no es la contabilidad oficial</b>: cuando Marcela entregue sus informes, esos mandan (más abajo).</div><button id="gest-ojo" onclick="gestOjo()">👁 Ver montos</button></div>
+      <div class="panel">
+        <div class="titulo-seccion" style="margin-top:0;">🏦 Caja y flujo de caja</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:8px;">
+          <label style="font-size:0.8rem;font-weight:700;">Saldo en el banco hoy (pesos)
+            <input id="gest-caja" type="number" oninput="gestGuardarCaja()" style="display:block;padding:8px;border:1px solid #cbd5e1;border-radius:8px;width:170px;">
+          </label>
+          <div class="panel-nota" id="gest-caja-fecha" style="margin:0;"></div>
+        </div>
+        <div style="overflow-x:auto;"><table style="min-width:620px;"><thead><tr><th>Mes</th><th class="num">Entra (operación)</th><th class="num">Sale (operación)</th><th class="num">Flujo operación</th><th class="num">Camioneta y financiamiento</th><th class="num">Flujo del mes</th></tr></thead><tbody id="gest-flujo"></tbody></table></div>
+        <div class="panel-nota" id="gest-flujo-nota"></div>
+      </div>
+      <div class="panel">
+        <div class="titulo-seccion" style="margin-top:0;">📈 Estado de resultados (gestión)</div>
+        <div style="overflow-x:auto;"><table id="gest-er" style="font-size:0.8rem;min-width:620px;"></table></div>
+        <div class="panel-nota" id="gest-er-nota"></div>
+      </div>
+      <div class="panel">
+        <div class="titulo-seccion" style="margin-top:0;">⚖️ Balance (gestión)</div>
+        <div id="gest-bal"></div>
+        <div class="panel-nota" id="gest-bal-nota"></div>
+      </div>
+    </div>
+    <div class="titulo-seccion">📒 Informes oficiales de Marcela</div>
     <div class="panel" id="res-bloque">
       <div class="titulo-seccion" style="margin-top:0;">📈 Estado de Resultados (informe EEFF de Marcela)</div>
       <div class="panel-nota">Sube aquí el Excel mensual que te envía Marcela (hoja "EEFF sin CG"). Se lee en tu computador o celular; no se sube a ningún lado. Muestra ingresos, costos, gastos y el resultado de cada mes.</div>
@@ -882,7 +908,9 @@ function pintarFlujoReal(){
   }).join('');
   document.getElementById('tabla-flujo-real').innerHTML = filas || '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">Sin datos suficientes todavía</td></tr>';
   cajaRealHoy = saldoHoy;
+  window.__flujoMeses = todosMeses.map(m=>({m, entra:entraPorMes[m]||0, sale:salePorMes[m]||0}));
   calcularRetiroSocios();
+  try{ pintarGestion(); }catch(e){ console.error('gestion', e); }
 }
 
 function toggleOjoPlata(){
@@ -1190,6 +1218,83 @@ document.querySelectorAll('.tab').forEach(tab => {
     document.getElementById('tab-'+tab.dataset.tab).classList.add('active');
   });
 });
+
+// ---- Resumen de gestión (flujo de caja, estado de resultados y balance, al día) ----
+// Datos fijos que se actualizan aquí (Claude los mantiene). Todo lo demás sale del Sheets.
+const GESTION_CFG = {
+  cajaBanco: 1300000, cajaFecha: '11-12-2026',          // saldo Bci informado por Kathy (aprox.)
+  camioneta: { mes:'diciembre 2026', costo: 7692000 },   // 7.490.000 + 202.000 de gastos de transferencia
+  aportesSocia: 4892000,                                  // efectivo Kia 4.000.000 + fondos propios 690.000 + gastos 202.000
+  prestamoTercero: 2000000                                // préstamo de palabra, sin intereses (entró 300.000 + 1.700.000)
+};
+function gestOjo(){ const b=document.getElementById('gest-bloque'); const o=!b.classList.contains('gest-oculto'); b.classList.toggle('gest-oculto',o); document.getElementById('gest-ojo').textContent=o?'👁 Ver montos':'🙈 Ocultar montos'; }
+function gestCaja(){ try{ const v=localStorage.getItem('muspel_gest_caja'); if(v!==null && v!=='') return Number(v); }catch(e){} return GESTION_CFG.cajaBanco; }
+function gestGuardarCaja(){ const v=document.getElementById('gest-caja').value; try{ localStorage.setItem('muspel_gest_caja', v); }catch(e){} pintarGestion(); }
+function pintarGestion(){
+  const el=document.getElementById('gest-flujo'); if(!el) return;
+  const mp = n => '<span class="gest-m">'+formatoPesos(n)+'</span>';
+  const col = n => n>=0 ? 'var(--verde)' : 'var(--rojo)';
+  const inp=document.getElementById('gest-caja'); if(inp && document.activeElement!==inp) inp.value = gestCaja();
+  document.getElementById('gest-caja-fecha').textContent = 'Dato informado el '+GESTION_CFG.cajaFecha+'. Cámbialo cuando quieras; se guarda en este navegador.';
+  const meses = window.__flujoMeses || [];
+  if(!meses.length){ el.innerHTML='<tr><td colspan="6" style="text-align:center;color:#94a3b8;">Sin datos suficientes todavía</td></tr>'; return; }
+  const ordenAct = ordenMes(mesActualTexto());
+  const cam = GESTION_CFG.camioneta, extraMes = {};
+  extraMes[cam.mes] = (extraMes[cam.mes]||0) - cam.costo + GESTION_CFG.aportesSocia + GESTION_CFG.prestamoTercero;
+  const todos = [...new Set([...meses.map(x=>x.m), ...Object.keys(extraMes)])].sort((a,b)=>ordenMes(a)-ordenMes(b));
+  el.innerHTML = todos.map(m=>{
+    const x = meses.find(y=>y.m===m) || {entra:0,sale:0};
+    const op = x.entra - x.sale, ex = extraMes[m]||0, tot = op+ex;
+    const futuro = ordenMes(m) > ordenAct;
+    return `<tr style="${futuro?'color:#64748b;':''}"><td style="text-transform:capitalize;">${m}${futuro?' (proyectado)':''}</td><td class="num">${mp(x.entra)}</td><td class="num">${mp(x.sale)}</td><td class="num" style="color:${col(op)};font-weight:700;">${mp(op)}</td><td class="num">${ex?mp(ex):''}</td><td class="num" style="color:${col(tot)};font-weight:800;">${mp(tot)}</td></tr>`;
+  }).join('');
+  document.getElementById('gest-flujo-nota').textContent = 'La columna "Camioneta y financiamiento" suma tus aportes (4.892.000) y el préstamo de 2.000.000, y resta la compra (7.692.000). Neto en la cuenta de la empresa: −800.000, porque una parte la pagaste tú en efectivo y de tu cuenta personal.';
+
+  // ---- Estado de resultados de gestión ----
+  const mesesSet = new Set();
+  costos.forEach(c=>{ const m=normalizarMes(c.mes); if(m) mesesSet.add(m); });
+  cierres.forEach(c=>{ const m=mesConDesfase(c.fecha,0); if(m) mesesSet.add(m); });
+  Object.keys(LIQUIDACIONES_ALAS).forEach(m=>mesesSet.add(m));
+  const ms = [...mesesSet].filter(m=>ordenMes(m)<=ordenAct).sort((a,b)=>ordenMes(a)-ordenMes(b));
+  const ing = {}, cat = {}, catTot = {};
+  ms.forEach(m=>{
+    const est = cierres.filter(c=>perteneceAlMes(c.fecha,m)).reduce((a,c)=>a+c.ingresos,0);
+    ing[m] = ingresoNetoMes(m, est);
+  });
+  costos.forEach(c=>{ const m=normalizarMes(c.mes); if(!ms.includes(m)) return; const k=(c.categoria||'Otros')||'Otros'; cat[k]=cat[k]||{}; cat[k][m]=(cat[k][m]||0)+c.monto; });
+  const cats = Object.keys(cat).sort();
+  const res = {}; ms.forEach(m=>{ res[m] = ing[m] - cats.reduce((a,k)=>a+(cat[k][m]||0),0); });
+  const sum = o => ms.reduce((a,m)=>a+(o[m]||0),0);
+  let h = '<thead><tr><th>Concepto</th>'+ms.map(m=>'<th class="num" style="text-transform:capitalize;">'+m+'</th>').join('')+'<th class="num">Total</th></tr></thead><tbody>';
+  h += '<tr style="background:#e2e8f0;font-weight:800;"><td>Ingresos (neto, sin IVA)</td>'+ms.map(m=>'<td class="num">'+mp(ing[m]||0)+'</td>').join('')+'<td class="num">'+mp(sum(ing))+'</td></tr>';
+  cats.forEach(k=>{ h += '<tr><td style="padding-left:20px;">'+String(k).replace(/</g,'&lt;')+'</td>'+ms.map(m=>'<td class="num">'+mp(cat[k][m]||0)+'</td>').join('')+'<td class="num">'+mp(sum(cat[k]))+'</td></tr>'; });
+  const costTot = {}; ms.forEach(m=>{ costTot[m]=ing[m]-res[m]; });
+  h += '<tr style="font-weight:700;border-top:1px solid #94a3b8;"><td>Total costos y gastos</td>'+ms.map(m=>'<td class="num">'+mp(costTot[m])+'</td>').join('')+'<td class="num">'+mp(sum(costTot))+'</td></tr>';
+  h += '<tr style="background:#1e293b;color:#fff;font-weight:800;"><td>Resultado ('+(sum(res)>=0?'ganancia':'pérdida')+')</td>'+ms.map(m=>'<td class="num">'+mp(res[m])+'</td>').join('')+'<td class="num">'+mp(sum(res))+'</td></tr></tbody>';
+  document.getElementById('gest-er').innerHTML = h;
+  document.getElementById('gest-er-nota').textContent = 'Ingresos: la liquidación de ALAS cuando existe; si no, el estimado de tus Cierres. Costos: lo registrado en la hoja Costos. No incluye la depreciación de la camioneta ni ajustes de Marcela, por eso puede diferir del oficial.';
+
+  // ---- Balance de gestión ----
+  const caja = gestCaja();
+  let porCobrar = 0;
+  const pagoDe = fecha => { const m=mesConDesfase(fecha,0); return (m&&{ 'julio 2026':'septiembre 2026','agosto 2026':'octubre 2026' }[m]) ? { 'julio 2026':'septiembre 2026','agosto 2026':'octubre 2026' }[m] : mesConDesfase(fecha,1); };
+  const ingMes = {};
+  ms.forEach(m=>{ const p=m.split(' '); const idx=MESES_NOMBRES.indexOf(p[0]); if(idx<0) return; const f='01-'+('0'+(idx+1)).slice(-2)+'-'+p[1]; const pago=pagoDe(f); if(pago && ordenMes(pago)>=ordenAct) porCobrar += ing[m]||0; });
+  const activos = caja + porCobrar + GESTION_CFG.camioneta.costo;
+  const pasivos = GESTION_CFG.prestamoTercero;
+  const resultado = sum(res);
+  const aportes = activos - pasivos - resultado;
+  const fila = (t,v,b)=>`<tr style="${b?'font-weight:800;border-top:1px solid #94a3b8;':''}"><td${b?'':' style="padding-left:16px;"'}>${t}</td><td class="num">${mp(v)}</td></tr>`;
+  document.getElementById('gest-bal').innerHTML = '<div style="overflow-x:auto;"><table style="max-width:560px;"><tbody>'
+    + '<tr style="background:#e2e8f0;font-weight:800;"><td>LO QUE TIENE MUSPEL</td><td></td></tr>'
+    + fila('Caja en el banco',caja) + fila('Por cobrar a ALAS (sin IVA)',porCobrar) + fila('Camioneta (a costo)',GESTION_CFG.camioneta.costo) + fila('Total lo que tiene',activos,true)
+    + '<tr style="background:#e2e8f0;font-weight:800;"><td>LO QUE DEBE MUSPEL</td><td></td></tr>'
+    + fila('Préstamo de David (sin intereses)',pasivos) + fila('Total lo que debe',pasivos,true)
+    + '<tr style="background:#e2e8f0;font-weight:800;"><td>LO QUE HAN PUESTO Y GANADO</td><td></td></tr>'
+    + fila('Aportes de socios y capital (calculado)',aportes) + fila('Resultado acumulado ('+(resultado>=0?'ganancia':'pérdida')+')',resultado) + fila('Total patrimonio',aportes+resultado,true)
+    + '</tbody></table></div>';
+  document.getElementById('gest-bal-nota').textContent = 'Es un balance de gestión: no incluye IVA por pagar o por recuperar, ni cuentas por pagar pendientes, ni depreciación. "Aportes de socios y capital" es lo que falta para que todo cuadre; cuando Marcela entregue el balance oficial, se compara contra esa cifra.';
+}
 
 // ---- Balance de 8 columnas (Excel de Marcela) ----
 let _balFilas = [];
