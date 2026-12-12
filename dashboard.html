@@ -93,6 +93,7 @@
     <div class="tab active" data-tab="operacion">📊 Operación</div>
     <div class="tab" data-tab="finanzas">💰 Finanzas</div>
     <div class="tab" data-tab="balance">📒 Balance y Resultados</div>
+    <div class="tab" data-tab="cuentas">🏦 Cuentas</div>
     <div class="tab" data-tab="tl" style="color:#e6c45a;">🟡 Clientes propios (TL)</div>
     <div class="tab" data-tab="proyeccion">🎯 Proyección</div>
     <div class="tab" data-tab="personal">🏠 Personal</div>
@@ -215,6 +216,37 @@
     <div class="panel">
       <div class="titulo-seccion" style="margin-top:0;">Detalle de costos del mes</div>
       <table><thead><tr><th>Categoría</th><th>Descripción</th><th>Tipo</th><th class="num">Monto</th></tr></thead><tbody id="tabla-costos"></tbody></table>
+    </div>
+  </div>
+
+  <!-- CUENTAS: SALDOS POR CUENTA (AGREGADO 12-12-2026) -->
+  <div class="seccion plata-oculta" id="tab-cuentas">
+    <div class="fila-banner-ojo"><div class="banner-info">🏦 <b>Cuánto debería haber en cada cuenta del banco.</b> Toma el ingreso del mes que elijas (liquidación de ALAS si ya llegó; si no, el estimado de Cierres), primero aparta los impuestos (IVA y PPM) y el resto lo reparte con tus porcentajes. Abajo anotas el saldo real de cada cuenta y te dice cuánto falta o sobra.</div><button id="ojo-cuentas" onclick="ctaOjo()" style="white-space:nowrap;border:1px solid #cbd5e1;background:#f1f5f9;color:#1e3a5f;border-radius:12px;padding:6px 14px;font-size:0.85rem;font-weight:700;cursor:pointer;">👁 Ver montos</button></div>
+    <div class="panel">
+      <div class="titulo-seccion" style="margin-top:0;">1️⃣ Plata que entra</div>
+      <div class="input-row"><label for="cta-mes">Mes de servicio a repartir</label><select id="cta-mes" onchange="ctaGuardar()" style="border:1.5px solid var(--borde);border-radius:8px;padding:7px 10px;font-size:0.88rem;"></select></div>
+      <div class="input-row"><label for="cta-otros">Otros ingresos del mes, neto sin IVA (ej. clientes propios)</label><input id="cta-otros" type="number" min="0" placeholder="0" oninput="ctaGuardar()"></div>
+      <div class="grid" id="cta-ingreso-cards"></div>
+    </div>
+    <div class="panel">
+      <div class="titulo-seccion" style="margin-top:0;">2️⃣ Impuestos (se apartan primero)</div>
+      <div class="input-row"><label for="cta-credito">IVA crédito del mes (IVA de tus facturas de compra, sale en el F29 / Registro de Compras del SII)</label><input id="cta-credito" type="number" min="0" placeholder="0" oninput="ctaGuardar()"></div>
+      <div class="input-row"><label for="cta-ppm">Tasa PPM (%)</label><input id="cta-ppm" type="number" min="0" step="0.01" oninput="ctaGuardar()"></div>
+      <table style="max-width:560px;"><tbody id="cta-impuestos"></tbody></table>
+    </div>
+    <div class="panel">
+      <div class="titulo-seccion" style="margin-top:0;">3️⃣ Reparto del resto entre las cuentas</div>
+      <div class="panel-nota">Si una cuenta tiene <b>monto fijo</b> (ej. sueldos $800.000), se aparta ese monto primero. Lo que queda se reparte con los <b>%</b>. Los % de las cuentas sin monto fijo deben sumar 100%. Todo se guarda en este navegador.</div>
+      <div style="overflow-x:auto;"><table style="min-width:620px;"><thead><tr><th>Cuenta</th><th class="num">%</th><th class="num">o monto fijo $</th><th class="num">Debería tener</th><th class="num">Saldo real hoy</th><th class="num">Diferencia</th></tr></thead><tbody id="cta-tabla"></tbody></table></div>
+      <div id="cta-aviso" style="margin-top:10px;"></div>
+      <div class="panel-nota" id="cta-fecha-real" style="margin-top:8px;"></div>
+    </div>
+    <div class="panel">
+      <div class="titulo-seccion" style="margin-top:0;">📅 Plan 2027 mes a mes (con la proyección de órdenes)</div>
+      <div class="panel-nota">Usa las órdenes de la pestaña 🎯 Proyección × el valor por orden de esa misma pestaña, y tus % y montos fijos de arriba. Así ves los meses flojos (donde no queda nada para repartir) y cuánto vas juntando para la camioneta propia.</div>
+      <div class="input-row"><label for="cta-meta">Meta camioneta propia ($)</label><input id="cta-meta" type="number" min="0" oninput="ctaGuardar()"></div>
+      <div style="overflow-x:auto;"><table style="min-width:760px;font-size:0.8rem;"><thead><tr><th>Mes</th><th class="num">Órdenes</th><th class="num">Neto</th><th class="num">Impuestos</th><th class="num">Operación</th><th class="num">Sueldos</th><th class="num">Utilidades</th><th class="num">Imprevistos</th><th class="num">Inversión</th><th class="num">Inversión acumulada</th></tr></thead><tbody id="cta-plan"></tbody></table></div>
+      <div class="panel-nota" id="cta-plan-nota" style="margin-top:8px;"></div>
     </div>
   </div>
 
@@ -931,6 +963,7 @@ function pintarFlujoReal(){
   window.__flujoMeses = todosMeses.map(m=>({m, entra:entraPorMes[m]||0, sale:salePorMes[m]||0}));
   calcularRetiroSocios();
   try{ pintarGestion(); }catch(e){ console.error('gestion', e); }
+  try{ pintarCuentas(); }catch(e){ console.error('cuentas', e); }
 }
 
 function toggleOjoPlata(){
@@ -1565,6 +1598,176 @@ function paOjo(){ const t=document.getElementById('proy-anual'); const ocultar=!
 function paReset(){ try{ localStorage.removeItem('muspel_proy_anual'); }catch(e){} paPintarTabla(); }
 document.addEventListener('DOMContentLoaded', paPintarTabla);
 if(document.readyState!=='loading') paPintarTabla();
+
+// ===== SALDOS POR CUENTA (AGREGADO 12-12-2026) =====
+// Cuánto debería haber en cada cuenta del banco: Impuestos (IVA + PPM) se aparta
+// primero; el resto se reparte con montos fijos y luego %. Kathy anota el saldo real.
+// Todo se guarda en este navegador (localStorage 'muspel_cuentas').
+const CTA_CUENTAS = [
+  // Propuesta 12-12-2026 con costos reales (hoja Costos) y proyección 2027:
+  // Operación = monto fijo 1.950.000 (arriendo camioneta ALAS ~705.000, bodega 500.000,
+  // petróleo ~350.000, servicios y peajes ~195.000, cuota préstamo 200.000 x 10 meses).
+  // 12-12-2026: los socios aún no sacan sueldo -> Sueldos 0% y ese 40% pasa a Inversión.
+  {id:'sueldos',     nombre:'👥 Sueldos',     pct:0},
+  {id:'operacion',   nombre:'🚐 Operación',   pct:0, fijo:1950000},
+  {id:'utilidades',  nombre:'💰 Utilidades',  pct:10},
+  {id:'imprevistos', nombre:'🛟 Imprevistos', pct:15},
+  {id:'inversion',   nombre:'🚀 Inversión (camioneta propia)', pct:75}
+];
+const CTA_CREDITO_DEFAULT = 190000; // IVA crédito estimado al mes (petróleo, arriendo camioneta, servicios). Cambiar por el del F29.
+const CTA_META_CAMIONETA = 7700000;
+const CTA_PPM_DEFAULT = 0.25; // % sobre ingreso neto (Pro Pyme, primeros años). Confirmar con Marcela.
+function ctaCargar(){ try{ return JSON.parse(localStorage.getItem('muspel_cuentas')||'{}')||{}; }catch(e){ return {}; } }
+function ctaNum(id){ const el=document.getElementById(id); const v=el?Number(el.value):0; return isNaN(v)?0:v; }
+function ctaOjo(){ const t=document.getElementById('tab-cuentas'); const o=!t.classList.contains('plata-oculta'); t.classList.toggle('plata-oculta',o); document.getElementById('ojo-cuentas').textContent=o?'👁 Ver montos':'🙈 Ocultar montos'; }
+function ctaGuardar(){
+  const d = ctaCargar();
+  d.mes = document.getElementById('cta-mes').value;
+  d.otros = document.getElementById('cta-otros').value;
+  d.credito = document.getElementById('cta-credito').value;
+  d.ppm = document.getElementById('cta-ppm').value;
+  d.meta = document.getElementById('cta-meta').value;
+  d.cuentas = d.cuentas || {};
+  let cambioReal = false;
+  CTA_CUENTAS.forEach(c=>{
+    const p=document.getElementById('cta-pct-'+c.id), f=document.getElementById('cta-fijo-'+c.id), r=document.getElementById('cta-real-'+c.id);
+    if(!p) return;
+    const ant = d.cuentas[c.id]||{};
+    if(r && String(ant.real||'')!==String(r.value)) cambioReal = true;
+    d.cuentas[c.id] = {pct:p.value, fijo:f.value, real:r.value};
+  });
+  if(cambioReal) d.fechaReal = new Date().toLocaleDateString('es-CL');
+  try{ localStorage.setItem('muspel_cuentas', JSON.stringify(d)); }catch(e){}
+  pintarCuentas(true);
+}
+function ctaMesesDisponibles(){
+  const set = new Set(Object.keys(LIQUIDACIONES_ALAS));
+  cierres.forEach(c=>{ const m=mesConDesfase(c.fecha,0); if(m) set.add(m); });
+  set.add(mesActualTexto());
+  return [...set].sort((a,b)=>ordenMes(b)-ordenMes(a));
+}
+function pintarCuentas(desdeInput){
+  const tabla = document.getElementById('cta-tabla'); if(!tabla) return;
+  const d = ctaCargar(), guard = d.cuentas||{};
+  const mp = n => formatoPesos(n);
+  // Mes: por defecto la última liquidación de ALAS (la plata que entró o entra este mes)
+  const sel = document.getElementById('cta-mes');
+  const meses = ctaMesesDisponibles();
+  const liqs = Object.keys(LIQUIDACIONES_ALAS).sort((a,b)=>ordenMes(b)-ordenMes(a));
+  let mes = (sel.value && meses.includes(sel.value)) ? sel.value : (d.mes && meses.includes(d.mes) ? d.mes : (liqs[0]||meses[0]));
+  if(!desdeInput && document.activeElement!==sel){
+    sel.innerHTML = meses.map(m=>'<option value="'+m+'"'+(m===mes?' selected':'')+' style="text-transform:capitalize;">'+m+(LIQUIDACIONES_ALAS[m]?' ✔ liquidación ALAS':' (estimado)')+'</option>').join('');
+    const set=(id,v)=>{ const el=document.getElementById(id); if(el && document.activeElement!==el) el.value=v; };
+    set('cta-otros', d.otros||'');
+    set('cta-credito', d.credito!=null && d.credito!=='' ? d.credito : CTA_CREDITO_DEFAULT);
+    set('cta-ppm', d.ppm!=null && d.ppm!=='' ? d.ppm : CTA_PPM_DEFAULT);
+    set('cta-meta', d.meta!=null && d.meta!=='' ? d.meta : CTA_META_CAMIONETA);
+  }
+  // 1. Ingreso
+  const liq = liquidacionAlas(mes);
+  const est = cierres.filter(c=>perteneceAlMes(c.fecha,mes)).reduce((a,c)=>a+c.ingresos,0);
+  const netoAlas = ingresoNetoMes(mes, est);
+  const otros = Math.max(0, ctaNum('cta-otros'));
+  const neto = netoAlas + otros;
+  const ivaDeb = (liq ? liq.iva : Math.round(netoAlas*0.19)) + Math.round(otros*0.19);
+  const totalEntra = neto + ivaDeb;
+  const card = (l,v,s,cls)=>'<div class="card"><div class="card-label">'+l+'</div><div class="card-value '+(cls||'')+'">'+v+'</div>'+(s?'<div class="card-sub">'+s+'</div>':'')+'</div>';
+  document.getElementById('cta-ingreso-cards').innerHTML =
+    card('Ingreso neto (sin IVA)', mp(neto), liq?'Liquidación ALAS'+(otros?' + otros':''):'Estimado de Cierres'+(otros?' + otros':''), 'verde') +
+    card('IVA cobrado (débito)', mp(ivaDeb), '19% del neto') +
+    card('Total que entra al banco', mp(totalEntra), 'neto + IVA', 'verde');
+  // 2. Impuestos
+  const credito = Math.max(0, ctaNum('cta-credito'));
+  const ppmTasa = Math.max(0, ctaNum('cta-ppm'));
+  const ivaPagar = Math.max(0, ivaDeb - credito);
+  const remanente = Math.max(0, credito - ivaDeb);
+  const ppm = Math.round(neto * ppmTasa/100);
+  const impuestos = ivaPagar + ppm;
+  const fila = (t,v,b,cls)=>'<tr style="'+(b?'font-weight:800;border-top:2px solid var(--borde);':'')+'"><td>'+t+'</td><td class="num plata '+(cls||'')+'">'+v+'</td></tr>';
+  document.getElementById('cta-impuestos').innerHTML =
+    fila('IVA débito (lo que cobraste)', mp(ivaDeb)) +
+    fila('(−) IVA crédito (lo que pagaste en compras)', mp(credito), false, 'rojo-txt') +
+    fila('= IVA a pagar', mp(ivaPagar)) +
+    (remanente ? fila('Remanente de IVA a favor (pasa al mes siguiente)', mp(remanente), false, 'verde-txt') : '') +
+    fila('PPM ('+String(ppmTasa).replace('.',',')+'% del neto)', mp(ppm)) +
+    fila('🧾 Total cuenta Impuestos (F29, se paga el día 20 del mes siguiente)', mp(impuestos), true);
+  // 3. Reparto
+  const resto = Math.max(0, totalEntra - impuestos);
+  const val = (c,campo,def)=>{ const el=document.getElementById('cta-'+campo+'-'+c.id); if(el) return el.value; const g=guard[c.id]; return g && g[campo]!=null ? g[campo] : def; };
+  const filas = CTA_CUENTAS.map(c=>({c, pct:Number(val(c,'pct',c.pct))||0, fijo:Math.max(0,Number(val(c,'fijo',c.fijo||''))||0), realTxt:val(c,'real','')}));
+  const sumaFijos = filas.reduce((a,x)=>a+x.fijo,0);
+  const paraPct = Math.max(0, resto - sumaFijos);
+  const sumaPct = filas.filter(x=>!x.fijo).reduce((a,x)=>a+x.pct,0);
+  filas.forEach(x=>{ x.deberia = x.fijo ? x.fijo : Math.round(paraPct * x.pct/100); });
+  const todas = [{c:{id:'impuestos',nombre:'🧾 Impuestos (IVA + PPM)'}, deberia:impuestos, auto:true, realTxt:(guard.impuestos&&guard.impuestos.real)||''}].concat(filas);
+  let totDeb=0, totReal=0, totDebReal=0, hayReal=false;
+  const inp = (id,v,ph,w)=>'<input id="'+id+'" type="number" value="'+(v==null?'':v)+'" placeholder="'+ph+'" oninput="ctaGuardar()" style="width:'+w+'px;border:1.5px solid var(--borde);border-radius:8px;padding:6px 8px;text-align:right;">';
+  if(!tabla.querySelector('input')){
+    tabla.innerHTML = todas.map(x=>{
+      const c=x.c;
+      return '<tr><td style="font-weight:700;">'+c.nombre+'</td>'+
+        '<td class="num">'+(x.auto?'<span style="font-size:0.75rem;color:var(--gris);">calculado</span>':inp('cta-pct-'+c.id,x.pct,'0',60))+'</td>'+
+        '<td class="num">'+(x.auto?'':inp('cta-fijo-'+c.id,x.fijo||'','—',110))+'</td>'+
+        '<td class="num plata" id="cta-deb-'+c.id+'"></td>'+
+        '<td class="num">'+inp('cta-real-'+c.id,x.realTxt,'anota',120)+'</td>'+
+        '<td class="num plata" id="cta-dif-'+c.id+'"></td></tr>';
+    }).join('') + '<tr><td>Total</td><td class="num" id="cta-tot-pct"></td><td></td><td class="num plata" id="cta-tot-deb"></td><td class="num plata" id="cta-tot-real"></td><td class="num plata" id="cta-tot-dif"></td></tr>';
+  }
+  filas.forEach(x=>{ const el=document.getElementById('cta-pct-'+x.c.id); if(el){ el.style.opacity = x.fijo ? '0.35' : '1'; el.title = x.fijo ? 'Esta cuenta usa monto fijo' : ''; } });
+  todas.forEach(x=>{
+    const id=x.c.id;
+    const r=document.getElementById('cta-real-'+id); const realTxt = r ? r.value : x.realTxt;
+    totDeb += x.deberia;
+    document.getElementById('cta-deb-'+id).textContent = mp(x.deberia);
+    const difEl = document.getElementById('cta-dif-'+id);
+    if(realTxt===''||realTxt==null){ difEl.innerHTML='<span style="color:#94a3b8;">—</span>'; return; }
+    hayReal = true; const real=Number(realTxt)||0; totReal+=real; totDebReal+=x.deberia;
+    const dif = real - x.deberia;
+    difEl.innerHTML = dif===0 ? '<span class="verde-txt">✔ cuadra</span>' : dif>0 ? '<span class="verde-txt">Sobra '+mp(dif)+'</span>' : '<span class="rojo-txt">Falta '+mp(-dif)+'</span>';
+  });
+  document.getElementById('cta-tot-pct').innerHTML = '<span style="color:'+(Math.abs(sumaPct-100)<0.001||filas.every(x=>x.fijo)?'var(--verde)':'var(--rojo)')+';">'+String(sumaPct).replace('.',',')+'%</span>';
+  document.getElementById('cta-tot-deb').textContent = mp(totDeb);
+  document.getElementById('cta-tot-real').textContent = hayReal ? mp(totReal) : '—';
+  document.getElementById('cta-tot-dif').innerHTML = hayReal ? ((totReal-totDebReal)>=0?'<span class="verde-txt">':'<span class="rojo-txt">')+mp(totReal-totDebReal)+'</span>' : '—';
+  const avisos = [];
+  if(!filas.every(x=>x.fijo) && Math.abs(sumaPct-100)>0.001) avisos.push('⚠️ Los % de las cuentas sin monto fijo suman <b>'+String(sumaPct).replace('.',',')+'%</b>. Tienen que sumar 100% para repartir todo.');
+  if(sumaFijos > resto) avisos.push('⚠️ Los montos fijos ('+mp(sumaFijos)+') son más que lo que queda después de impuestos ('+mp(resto)+'). Ese mes no alcanza para todo.');
+  document.getElementById('cta-aviso').innerHTML = avisos.map(a=>'<div class="banner-alerta" style="margin-bottom:8px;">'+a+'</div>').join('') +
+    '<div class="panel-nota" style="margin:0;">Después de impuestos quedan <b class="plata">'+mp(resto)+'</b> para repartir'+(sumaFijos?' (montos fijos: <span class="plata">'+mp(sumaFijos)+'</span>; por %: <span class="plata">'+mp(paraPct)+'</span>)':'')+'. <b>Sobra</b> = puedes mover esa plata a otra cuenta que le falte. <b>Falta</b> = transfiere ese monto a esa cuenta.</div>';
+  try{ ctaPlan(filas, credito, ppmTasa); }catch(e){ console.error('plan', e); }
+  document.getElementById('cta-fecha-real').textContent = d.fechaReal ? 'Saldos reales anotados el '+d.fechaReal+'.' : 'Anota el saldo real de cada cuenta (lo que ves en el banco hoy) para comparar.';
+}
+function ctaPlan(filas, credito, ppmTasa){
+  const tb=document.getElementById('cta-plan'); if(!tb) return;
+  const mp=n=>formatoPesos(n);
+  const ord = (typeof paCargar==='function') ? paCargar() : [];
+  const vEl=document.getElementById('pa-valor'), bEl=document.getElementById('pa-bono');
+  const valor=(parseFloat(vEl&&vEl.value)||2070)+(parseInt(bEl&&bEl.value,10)||0);
+  const meta=Math.max(0,ctaNum('cta-meta'));
+  const nombres=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const id=k=>filas.find(x=>x.c.id===k);
+  let acum=0, tot={neto:0,imp:0,op:0,su:0,ut:0,im:0,inv:0}, mesMeta='', flojos=[];
+  const h=ord.map((n,i)=>{
+    const neto=Math.round(n*valor), iva=Math.round(neto*0.19), imp=Math.max(0,iva-credito)+Math.round(neto*ppmTasa/100);
+    const resto=Math.max(0,neto+iva-imp);
+    const fijos=filas.reduce((a,x)=>a+x.fijo,0), paraPct=Math.max(0,resto-fijos);
+    const monto=x=>{ if(!x) return 0; return x.fijo ? x.fijo : Math.round(paraPct*x.pct/100); };
+    const op=monto(id('operacion')), su=monto(id('sueldos')), ut=monto(id('utilidades')), im=monto(id('imprevistos')), inv=monto(id('inversion'));
+    const falta = Math.max(0, fijos-resto);
+    if(falta>0 || paraPct===0) flojos.push(nombres[i]+(falta?' (faltan '+mp(falta)+')':''));
+    acum+=inv; if(meta && !mesMeta && acum>=meta) mesMeta=nombres[i]+' 2027';
+    tot.neto+=neto; tot.imp+=imp; tot.op+=op; tot.su+=su; tot.ut+=ut; tot.im+=im; tot.inv+=inv;
+    return '<tr'+(falta?' style="background:#fff4e0;"':'')+'><td>'+nombres[i]+'</td><td class="num">'+n+'</td><td class="num plata">'+mp(neto)+'</td><td class="num plata">'+mp(imp)+'</td><td class="num plata">'+mp(op)+'</td><td class="num plata">'+mp(su)+'</td><td class="num plata">'+mp(ut)+'</td><td class="num plata">'+mp(im)+'</td><td class="num plata">'+mp(inv)+'</td><td class="num plata" style="font-weight:700;">'+mp(acum)+'</td></tr>';
+  }).join('');
+  tb.innerHTML = h + '<tr><td>Año 2027</td><td class="num">'+ord.reduce((a,b)=>a+b,0).toLocaleString('es-CL')+'</td><td class="num plata">'+mp(tot.neto)+'</td><td class="num plata">'+mp(tot.imp)+'</td><td class="num plata">'+mp(tot.op)+'</td><td class="num plata">'+mp(tot.su)+'</td><td class="num plata">'+mp(tot.ut)+'</td><td class="num plata">'+mp(tot.im)+'</td><td class="num plata">'+mp(tot.inv)+'</td><td class="num plata">'+mp(acum)+'</td></tr>';
+  const faltaMeta=Math.max(0,meta-acum);
+  document.getElementById('cta-plan-nota').innerHTML =
+    (flojos.length?'🟠 Meses flojos, donde no queda nada para repartir: <b>'+flojos.join(', ')+'</b>. Ahí se usa la cuenta Imprevistos. ':'')+
+    (meta ? (mesMeta ? '🚀 Juntas la meta de la camioneta en <b>'+mesMeta+'</b>.' : '🚀 A fin de 2027 llevas <b class="plata">'+mp(acum)+'</b> para la camioneta; faltan <b class="plata">'+mp(faltaMeta)+'</b>.') : '')+
+    ' Valor usado por orden: '+mp(valor)+'.';
+}
+document.querySelector('.tab[data-tab="cuentas"]').addEventListener('click', ()=>pintarCuentas());
+
 
 cargarPctRetiroGuardados();
 cargarDatos();
