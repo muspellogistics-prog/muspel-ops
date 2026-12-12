@@ -210,9 +210,10 @@
   <!-- BALANCE 8 COLUMNAS -->
   <div class="seccion" id="tab-balance">
     <div class="gest-oculto" id="gest-bloque">
-      <div class="fila-banner-ojo"><div class="banner-info">📊 <b>Resumen de gestión, al día.</b> Se arma solo con tu Sheets (Cierres, Costos y liquidaciones de ALAS). Es una vista para decidir, <b>no es la contabilidad oficial</b>: cuando Marcela entregue sus informes, esos mandan (más abajo).</div><button id="gest-ojo" onclick="gestOjo()">👁 Ver montos</button></div>
+      <div class="fila-banner-ojo"><div class="banner-info">📊 <b>¿Cómo va Muspel?</b> Se arma solo con tu Sheets (Cierres, Costos y liquidaciones de ALAS). Es una vista rápida para decidir; <b>no es la contabilidad oficial</b>. Los informes de Marcela están más abajo y son los que valen.</div><button id="gest-ojo" onclick="gestOjo()">👁 Ver montos</button></div>
+      <div id="gest-resumen"></div>
       <div class="panel">
-        <div class="titulo-seccion" style="margin-top:0;">🏦 Caja y flujo de caja</div>
+        <div class="titulo-seccion" style="margin-top:0;">🏦 1. Flujo de caja <span style="font-weight:600;font-size:0.8rem;color:#64748b;">— ¿cuánta plata entra y sale cada mes?</span></div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:8px;">
           <label style="font-size:0.8rem;font-weight:700;">Saldo en el banco hoy (pesos)
             <input id="gest-caja" type="number" oninput="gestGuardarCaja()" style="display:block;padding:8px;border:1px solid #cbd5e1;border-radius:8px;width:170px;">
@@ -223,12 +224,17 @@
         <div class="panel-nota" id="gest-flujo-nota"></div>
       </div>
       <div class="panel">
-        <div class="titulo-seccion" style="margin-top:0;">📈 Estado de resultados (gestión)</div>
+        <div class="titulo-seccion" style="margin-top:0;">📈 2. Estado de resultados <span style="font-weight:600;font-size:0.8rem;color:#64748b;">— ¿ganamos o perdimos cada mes?</span></div>
+        <div id="gest-er-frase" class="panel-nota" style="font-size:0.9rem;color:#1e293b;"></div>
         <div style="overflow-x:auto;"><table id="gest-er" style="font-size:0.8rem;min-width:620px;"></table></div>
         <div class="panel-nota" id="gest-er-nota"></div>
+        <div id="gest-er-comp"></div>
       </div>
       <div class="panel">
-        <div class="titulo-seccion" style="margin-top:0;">⚖️ Balance (gestión)</div>
+        <div class="titulo-seccion" style="margin-top:0;">⚖️ 3. Balance <span style="font-weight:600;font-size:0.8rem;color:#64748b;">— ¿qué tiene, qué debe y qué han puesto?</span></div>
+        <label style="font-size:0.8rem;font-weight:700;display:block;margin-bottom:8px;">Aportes de Cristian (pesos, total)
+          <input id="gest-cristian" type="number" oninput="gestGuardarCristian()" placeholder="0" style="display:block;padding:8px;border:1px solid #cbd5e1;border-radius:8px;width:170px;">
+        </label>
         <div id="gest-bal"></div>
         <div class="panel-nota" id="gest-bal-nota"></div>
       </div>
@@ -1224,17 +1230,21 @@ document.querySelectorAll('.tab').forEach(tab => {
 const GESTION_CFG = {
   cajaBanco: 1300000, cajaFecha: '11-12-2026',          // saldo Bci informado por Kathy (aprox.)
   camioneta: { mes:'diciembre 2026', costo: 7692000 },   // 7.490.000 + 202.000 de gastos de transferencia
-  aportesSocia: 4892000,                                  // efectivo Kia 4.000.000 + fondos propios 690.000 + gastos 202.000
+  aportesCapital: 6000000,                                // Kathy completó los 6.000.000 que faltaban del capital (12-12-2026)
+  aportesSocia: 4892000,                                  // camioneta: efectivo Kia 4.000.000 + fondos propios 690.000 + gastos 202.000
   prestamoTercero: 2000000                                // préstamo de palabra, sin intereses (entró 300.000 + 1.700.000)
 };
 function gestOjo(){ const b=document.getElementById('gest-bloque'); const o=!b.classList.contains('gest-oculto'); b.classList.toggle('gest-oculto',o); document.getElementById('gest-ojo').textContent=o?'👁 Ver montos':'🙈 Ocultar montos'; }
 function gestCaja(){ try{ const v=localStorage.getItem('muspel_gest_caja'); if(v!==null && v!=='') return Number(v); }catch(e){} return GESTION_CFG.cajaBanco; }
 function gestGuardarCaja(){ const v=document.getElementById('gest-caja').value; try{ localStorage.setItem('muspel_gest_caja', v); }catch(e){} pintarGestion(); }
+function gestCristian(){ try{ const v=localStorage.getItem('muspel_gest_cristian'); if(v!==null && v!=='') return Number(v); }catch(e){} return 0; }
+function gestGuardarCristian(){ const v=document.getElementById('gest-cristian').value; try{ localStorage.setItem('muspel_gest_cristian', v); }catch(e){} pintarGestion(); }
 function pintarGestion(){
   const el=document.getElementById('gest-flujo'); if(!el) return;
   const mp = n => '<span class="gest-m">'+formatoPesos(n)+'</span>';
   const col = n => n>=0 ? 'var(--verde)' : 'var(--rojo)';
   const inp=document.getElementById('gest-caja'); if(inp && document.activeElement!==inp) inp.value = gestCaja();
+  const inc=document.getElementById('gest-cristian'); if(inc && document.activeElement!==inc){ const c=gestCristian(); inc.value = c?c:''; }
   document.getElementById('gest-caja-fecha').textContent = 'Dato informado el '+GESTION_CFG.cajaFecha+'. Cámbialo cuando quieras; se guarda en este navegador.';
   const meses = window.__flujoMeses || [];
   if(!meses.length){ el.innerHTML='<tr><td colspan="6" style="text-align:center;color:#94a3b8;">Sin datos suficientes todavía</td></tr>'; return; }
@@ -1248,7 +1258,7 @@ function pintarGestion(){
     const futuro = ordenMes(m) > ordenAct;
     return `<tr style="${futuro?'color:#64748b;':''}"><td style="text-transform:capitalize;">${m}${futuro?' (proyectado)':''}</td><td class="num">${mp(x.entra)}</td><td class="num">${mp(x.sale)}</td><td class="num" style="color:${col(op)};font-weight:700;">${mp(op)}</td><td class="num">${ex?mp(ex):''}</td><td class="num" style="color:${col(tot)};font-weight:800;">${mp(tot)}</td></tr>`;
   }).join('');
-  document.getElementById('gest-flujo-nota').textContent = 'La columna "Camioneta y financiamiento" suma tus aportes (4.892.000) y el préstamo de 2.000.000, y resta la compra (7.692.000). Neto en la cuenta de la empresa: −800.000, porque una parte la pagaste tú en efectivo y de tu cuenta personal.';
+  document.getElementById('gest-flujo-nota').textContent = 'Cómo leerlo: "Flujo operación" es lo que deja el reparto cada mes (verde = sobra plata, rojo = falta). En diciembre aparece aparte la camioneta: tus aportes (4.892.000) y el préstamo (2.000.000) menos la compra (7.692.000). Los meses "proyectados" son pagos de ALAS que aún no llegan.';
 
   // ---- Estado de resultados de gestión ----
   const mesesSet = new Set();
@@ -1256,7 +1266,7 @@ function pintarGestion(){
   cierres.forEach(c=>{ const m=mesConDesfase(c.fecha,0); if(m) mesesSet.add(m); });
   Object.keys(LIQUIDACIONES_ALAS).forEach(m=>mesesSet.add(m));
   const ms = [...mesesSet].filter(m=>ordenMes(m)<=ordenAct).sort((a,b)=>ordenMes(a)-ordenMes(b));
-  const ing = {}, cat = {}, catTot = {};
+  const ing = {}, cat = {};
   ms.forEach(m=>{
     const est = cierres.filter(c=>perteneceAlMes(c.fecha,m)).reduce((a,c)=>a+c.ingresos,0);
     ing[m] = ingresoNetoMes(m, est);
@@ -1265,35 +1275,66 @@ function pintarGestion(){
   const cats = Object.keys(cat).sort();
   const res = {}; ms.forEach(m=>{ res[m] = ing[m] - cats.reduce((a,k)=>a+(cat[k][m]||0),0); });
   const sum = o => ms.reduce((a,m)=>a+(o[m]||0),0);
-  let h = '<thead><tr><th>Concepto</th>'+ms.map(m=>'<th class="num" style="text-transform:capitalize;">'+m+'</th>').join('')+'<th class="num">Total</th></tr></thead><tbody>';
-  h += '<tr style="background:#e2e8f0;font-weight:800;"><td>Ingresos (neto, sin IVA)</td>'+ms.map(m=>'<td class="num">'+mp(ing[m]||0)+'</td>').join('')+'<td class="num">'+mp(sum(ing))+'</td></tr>';
-  cats.forEach(k=>{ h += '<tr><td style="padding-left:20px;">'+String(k).replace(/</g,'&lt;')+'</td>'+ms.map(m=>'<td class="num">'+mp(cat[k][m]||0)+'</td>').join('')+'<td class="num">'+mp(sum(cat[k]))+'</td></tr>'; });
+  let h = '<thead><tr><th>Concepto</th>'+ms.map(m=>'<th class="num" style="text-transform:capitalize;">'+m.split(' ')[0]+'</th>').join('')+'<th class="num">Total</th></tr></thead><tbody>';
+  h += '<tr style="background:#e2e8f0;font-weight:800;"><td>Lo que ganamos (ingresos, sin IVA)</td>'+ms.map(m=>'<td class="num">'+mp(ing[m]||0)+'</td>').join('')+'<td class="num">'+mp(sum(ing))+'</td></tr>';
+  cats.forEach(k=>{ h += '<tr><td style="padding-left:20px;">− '+String(k).replace(/</g,'&lt;')+'</td>'+ms.map(m=>'<td class="num">'+mp(cat[k][m]||0)+'</td>').join('')+'<td class="num">'+mp(sum(cat[k]))+'</td></tr>'; });
   const costTot = {}; ms.forEach(m=>{ costTot[m]=ing[m]-res[m]; });
-  h += '<tr style="font-weight:700;border-top:1px solid #94a3b8;"><td>Total costos y gastos</td>'+ms.map(m=>'<td class="num">'+mp(costTot[m])+'</td>').join('')+'<td class="num">'+mp(sum(costTot))+'</td></tr>';
-  h += '<tr style="background:#1e293b;color:#fff;font-weight:800;"><td>Resultado ('+(sum(res)>=0?'ganancia':'pérdida')+')</td>'+ms.map(m=>'<td class="num">'+mp(res[m])+'</td>').join('')+'<td class="num">'+mp(sum(res))+'</td></tr></tbody>';
+  h += '<tr style="font-weight:700;border-top:1px solid #94a3b8;"><td>Lo que gastamos (total)</td>'+ms.map(m=>'<td class="num">'+mp(costTot[m])+'</td>').join('')+'<td class="num">'+mp(sum(costTot))+'</td></tr>';
+  h += '<tr style="background:#1e293b;color:#fff;font-weight:800;"><td>Queda ('+(sum(res)>=0?'ganancia':'pérdida')+')</td>'+ms.map(m=>'<td class="num">'+mp(res[m])+'</td>').join('')+'<td class="num">'+mp(sum(res))+'</td></tr></tbody>';
   document.getElementById('gest-er').innerHTML = h;
-  document.getElementById('gest-er-nota').textContent = 'Ingresos: la liquidación de ALAS cuando existe; si no, el estimado de tus Cierres. Costos: lo registrado en la hoja Costos. No incluye la depreciación de la camioneta ni ajustes de Marcela, por eso puede diferir del oficial.';
+  const mAct = ms.filter(m=>ordenMes(m)===ordenAct)[0] || ms[ms.length-1];
+  const resTot = sum(res);
+  document.getElementById('gest-er-frase').innerHTML = mAct ? ('En resumen: este mes ('+mAct.split(' ')[0]+') '+(res[mAct]>=0?'vamos <b style="color:var(--verde)">ganando ':'vamos <b style="color:var(--rojo)">perdiendo ')+mp(Math.abs(res[mAct]))+'</b>, y desde que partió Muspel '+(resTot>=0?'<b style="color:var(--verde)">ganamos ':'<b style="color:var(--rojo)">perdimos ')+mp(Math.abs(resTot))+'</b> (con los costos cargados en tu Sheets).') : '';
+  document.getElementById('gest-er-nota').textContent = 'Ojo: solo cuenta los gastos que están en la hoja Costos. Si falta alguno (por ejemplo arriendo de bodega u honorarios), la ganancia se ve más alta de lo real. No incluye depreciación de la camioneta.';
+  // comparación con el informe de Marcela (si ya está cargado)
+  let comp = '';
+  try{
+    if(typeof _res!=='undefined' && _res && _res.filas){
+      const ult=_res.filas.filter(x=>x.tipo==='margen' && /^resultados?$/i.test(x.t))[0];
+      const ultCol=_res.cols[_res.cols.length-1]||''; const nm=MESES_NOMBRES.filter(n=>String(ultCol).toLowerCase().indexOf(n)>=0)[0];
+      if(ult && nm){
+        const hasta = ms.filter(m=>ordenMes(m)<=ordenMes(nm+' '+(ms[0]||'2026 ').split(' ')[1]));
+        const mio = hasta.reduce((a,m)=>a+(res[m]||0),0);
+        const suyo = (ult.tot!==undefined)?ult.tot:ult.vals.reduce((a,b)=>a+(b||0),0);
+        comp = '<div class="panel-nota" style="background:#f1f5f9;border-radius:8px;padding:10px;margin-top:8px;font-size:0.85rem;color:#1e293b;">🔎 <b>Comparación hasta '+nm+':</b> según Marcela el resultado es '+mp(suyo)+' y según tu Sheets es '+mp(mio)+'. La diferencia ('+mp(mio-suyo)+') son gastos que Marcela ya registró y que aún faltan en la hoja Costos.</div>';
+      } else comp = '<div class="panel-nota" style="margin-top:8px;">Cuando subas el Excel de Marcela (más abajo), aquí aparece la comparación con su resultado.</div>';
+    } else comp = '<div class="panel-nota" style="margin-top:8px;">Cuando subas el Excel de Marcela (más abajo), aquí aparece la comparación con su resultado.</div>';
+  }catch(e){}
+  document.getElementById('gest-er-comp').innerHTML = comp;
 
   // ---- Balance de gestión ----
   const caja = gestCaja();
   let porCobrar = 0;
-  const pagoDe = fecha => { const m=mesConDesfase(fecha,0); return (m&&{ 'julio 2026':'septiembre 2026','agosto 2026':'octubre 2026' }[m]) ? { 'julio 2026':'septiembre 2026','agosto 2026':'octubre 2026' }[m] : mesConDesfase(fecha,1); };
-  const ingMes = {};
+  const pagoDe = fecha => { const m=mesConDesfase(fecha,0); const esp={ 'julio 2026':'septiembre 2026','agosto 2026':'octubre 2026' }; return (m&&esp[m]) ? esp[m] : mesConDesfase(fecha,1); };
   ms.forEach(m=>{ const p=m.split(' '); const idx=MESES_NOMBRES.indexOf(p[0]); if(idx<0) return; const f='01-'+('0'+(idx+1)).slice(-2)+'-'+p[1]; const pago=pagoDe(f); if(pago && ordenMes(pago)>=ordenAct) porCobrar += ing[m]||0; });
   const activos = caja + porCobrar + GESTION_CFG.camioneta.costo;
   const pasivos = GESTION_CFG.prestamoTercero;
-  const resultado = sum(res);
-  const aportes = activos - pasivos - resultado;
-  const fila = (t,v,b)=>`<tr style="${b?'font-weight:800;border-top:1px solid #94a3b8;':''}"><td${b?'':' style="padding-left:16px;"'}>${t}</td><td class="num">${mp(v)}</td></tr>`;
-  document.getElementById('gest-bal').innerHTML = '<div style="overflow-x:auto;"><table style="max-width:560px;"><tbody>'
-    + '<tr style="background:#e2e8f0;font-weight:800;"><td>LO QUE TIENE MUSPEL</td><td></td></tr>'
-    + fila('Caja en el banco',caja) + fila('Por cobrar a ALAS (sin IVA)',porCobrar) + fila('Camioneta (a costo)',GESTION_CFG.camioneta.costo) + fila('Total lo que tiene',activos,true)
-    + '<tr style="background:#e2e8f0;font-weight:800;"><td>LO QUE DEBE MUSPEL</td><td></td></tr>'
-    + fila('Préstamo de David (sin intereses)',pasivos) + fila('Total lo que debe',pasivos,true)
-    + '<tr style="background:#e2e8f0;font-weight:800;"><td>LO QUE HAN PUESTO Y GANADO</td><td></td></tr>'
-    + fila('Aportes de socios y capital (calculado)',aportes) + fila('Resultado acumulado ('+(resultado>=0?'ganancia':'pérdida')+')',resultado) + fila('Total patrimonio',aportes+resultado,true)
+  const cristian = gestCristian();
+  const aportes = GESTION_CFG.aportesCapital + GESTION_CFG.aportesSocia + cristian;
+  const patrimonioEsperado = aportes + resTot;
+  const diff = activos - pasivos - patrimonioEsperado;
+  const fila = (t,v,b,sub)=>`<tr style="${b?'font-weight:800;border-top:1px solid #94a3b8;':''}"><td${b?'':' style="padding-left:16px;"'}>${t}${sub?'<div style="font-weight:400;font-size:0.72rem;color:#64748b;">'+sub+'</div>':''}</td><td class="num">${mp(v)}</td></tr>`;
+  const cab = t => '<tr style="background:#e2e8f0;font-weight:800;"><td>'+t+'</td><td></td></tr>';
+  document.getElementById('gest-bal').innerHTML = '<div style="overflow-x:auto;"><table style="max-width:600px;"><tbody>'
+    + cab('✅ LO QUE TIENE MUSPEL')
+    + fila('Plata en el banco',caja) + fila('Nos debe ALAS (sin IVA)',porCobrar,false,'Liquidaciones de noviembre y diciembre, que aún no pagan') + fila('Camioneta',GESTION_CFG.camioneta.costo,false,'Al precio que se pagó') + fila('Total que tiene',activos,true)
+    + cab('⚠️ LO QUE DEBE MUSPEL')
+    + fila('Préstamo de David',pasivos,false,'Sin intereses') + fila('Total que debe',pasivos,true)
+    + cab('🤝 LO QUE HAN PUESTO Y GANADO')
+    + fila('Kathy: capital completado',GESTION_CFG.aportesCapital) + fila('Kathy: camioneta (efectivo del Kia y fondos propios)',GESTION_CFG.aportesSocia) + fila('Cristian',cristian,false,cristian?'':'Escribe arriba cuánto ha aportado') + fila('Ganancia o pérdida acumulada',resTot) + fila('Total puesto y ganado',patrimonioEsperado,true)
+    + '<tr style="font-weight:800;border-top:2px solid #1e293b;"><td>Lo que tiene menos lo que debe</td><td class="num">'+mp(activos-pasivos)+'</td></tr>'
+    + '<tr style="font-weight:800;background:'+(Math.abs(diff)<50000?'#dcfce7':'#fef3c7')+';"><td>Diferencia por explicar'+'<div style="font-weight:400;font-size:0.72rem;color:#64748b;">'+(Math.abs(diff)<50000?'Todo cuadra.':'Si es 0, todo cuadra.')+'</div></td><td class="num">'+mp(diff)+'</td></tr>'
     + '</tbody></table></div>';
-  document.getElementById('gest-bal-nota').textContent = 'Es un balance de gestión: no incluye IVA por pagar o por recuperar, ni cuentas por pagar pendientes, ni depreciación. "Aportes de socios y capital" es lo que falta para que todo cuadre; cuando Marcela entregue el balance oficial, se compara contra esa cifra.';
+  document.getElementById('gest-bal-nota').textContent = 'Cómo leerlo: lo que Muspel tiene menos lo que debe tiene que ser igual a lo que ustedes han puesto más lo que se ha ganado. La "diferencia por explicar" muestra qué falta: puede ser plata que ha aportado Cristian, gastos que faltan en Costos, o IVA y cuentas por pagar que esta vista no incluye. El balance de Marcela lo aclara.';
+
+  // ---- Resumen "¿Cómo vamos?" ----
+  const carta = (t,v,color,sub)=>`<div class="card" style="border-top:4px solid ${color};"><div class="card-label">${t}</div><div class="card-value">${mp(v)}</div><div class="card-sub">${sub}</div></div>`;
+  document.getElementById('gest-resumen').innerHTML = '<div class="grid">'
+    + carta('Plata en el banco', caja, 'var(--azul2)', 'Dato que tú informas')
+    + carta('Nos debe ALAS', porCobrar, 'var(--verde)', 'Noviembre y diciembre')
+    + carta('Debemos', pasivos, '#f59e0b', 'Préstamo de David')
+    + carta(resTot>=0?'Ganancia acumulada':'Pérdida acumulada', Math.abs(resTot), resTot>=0?'var(--verde)':'var(--rojo)', 'Según los costos cargados')
+    + '</div><div class="panel-nota" style="margin:6px 0 14px;font-size:0.88rem;color:#1e293b;">📌 <b>En una frase:</b> Muspel tiene <b>'+mp(caja)+'</b> en el banco, le deben <b>'+mp(porCobrar)+'</b> y debe <b>'+mp(pasivos)+'</b>. Más abajo están los 3 informes: flujo de caja, estado de resultados y balance.</div>';
 }
 
 // ---- Balance de 8 columnas (Excel de Marcela) ----
