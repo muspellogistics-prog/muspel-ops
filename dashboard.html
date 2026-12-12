@@ -37,6 +37,17 @@
   .panel{background:#fff;border-radius:12px;padding:18px;box-shadow:var(--sombra);margin-bottom:16px;}
   .plata-oculta .plata,.plata-oculta .card-value,.plata-oculta #tabla-facturacion td.num:nth-child(n+3),.plata-oculta #tabla-flujo-real td.num{filter:blur(7px);user-select:none;}
   .gest-oculto .gest-m{filter:blur(7px);user-select:none;}
+  .sec-oculta .gest-m,.sec-oculta td.num,.sec-oculta .card-value{filter:blur(7px);user-select:none;}
+  details.sec{background:#fff;border-radius:12px;box-shadow:var(--sombra);margin-bottom:14px;}
+  details.sec>summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:800;color:var(--azul);font-size:1.02rem;}
+  details.sec>summary::-webkit-details-marker{display:none;}
+  details.sec>summary .flecha{transition:transform .2s;display:inline-block;margin-right:6px;}
+  details.sec[open]>summary .flecha{transform:rotate(90deg);}
+  details.sec>summary small{display:block;font-weight:600;font-size:0.78rem;color:#64748b;margin-top:2px;}
+  .ojo-sec{background:#fff;color:#1e293b;border:1px solid #94a3b8;border-radius:10px;padding:6px 12px;font-weight:700;cursor:pointer;white-space:nowrap;font-size:0.8rem;}
+  .sec-body{padding:0 16px 16px;}
+  tr[style*="#1e293b"] td{background:#1e293b !important;color:#fff !important;}
+  .simple{background:#eff6ff;border-left:4px solid #3b82f6;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:0.92rem;color:#1e293b;line-height:1.5;}
   .fila-banner-ojo{display:flex;gap:10px;align-items:stretch;margin-bottom:16px;}
   .fila-banner-ojo .banner-info{flex:1;margin-bottom:0;}
   #ojo-plata,#ojo-tl{white-space:nowrap;border:1px solid #cbd5e1;background:#f1f5f9;color:#1e3a5f;border-radius:12px;padding:6px 14px;font-size:0.85rem;font-weight:700;cursor:pointer;}
@@ -209,11 +220,11 @@
 
   <!-- BALANCE 8 COLUMNAS -->
   <div class="seccion" id="tab-balance">
-    <div class="gest-oculto" id="gest-bloque">
+    <div id="gest-bloque">
       <div class="fila-banner-ojo"><div class="banner-info">📊 <b>¿Cómo va Muspel?</b> Se arma solo con tu Sheets (Cierres, Costos y liquidaciones de ALAS). Es una vista rápida para decidir; <b>no es la contabilidad oficial</b>. Los informes de Marcela están más abajo y son los que valen.</div><button id="gest-ojo" onclick="gestOjo()">👁 Ver montos</button></div>
-      <div id="gest-resumen"></div>
-      <div class="panel">
-        <div class="titulo-seccion" style="margin-top:0;">🏦 1. Flujo de caja <span style="font-weight:600;font-size:0.8rem;color:#64748b;">— ¿cuánta plata entra y sale cada mes?</span></div>
+      <div id="gest-resumen" class="sec-oculta"></div>
+      <details class="sec sec-oculta"><summary><span><span class="flecha">▶</span>🏦 1. Flujo de caja<small>¿Cuánta plata entra y sale cada mes?</small></span><button class="ojo-sec" onclick="event.preventDefault();event.stopPropagation();secOjo(this)">👁 Ver montos</button></summary><div class="sec-body">
+        <div class="simple" id="gest-flujo-simple"></div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:8px;">
           <label style="font-size:0.8rem;font-weight:700;">Saldo en el banco hoy (pesos)
             <input id="gest-caja" type="number" oninput="gestGuardarCaja()" style="display:block;padding:8px;border:1px solid #cbd5e1;border-radius:8px;width:170px;">
@@ -222,26 +233,25 @@
         </div>
         <div style="overflow-x:auto;"><table style="min-width:620px;"><thead><tr><th>Mes</th><th class="num">Entra (operación)</th><th class="num">Sale (operación)</th><th class="num">Flujo operación</th><th class="num">Camioneta y financiamiento</th><th class="num">Flujo del mes</th></tr></thead><tbody id="gest-flujo"></tbody></table></div>
         <div class="panel-nota" id="gest-flujo-nota"></div>
-      </div>
-      <div class="panel">
-        <div class="titulo-seccion" style="margin-top:0;">📈 2. Estado de resultados <span style="font-weight:600;font-size:0.8rem;color:#64748b;">— ¿ganamos o perdimos cada mes?</span></div>
-        <div id="gest-er-frase" class="panel-nota" style="font-size:0.9rem;color:#1e293b;"></div>
+      </div></details>
+      <details class="sec sec-oculta"><summary><span><span class="flecha">▶</span>📈 2. Estado de resultados<small>¿Ganamos o perdimos cada mes?</small></span><button class="ojo-sec" onclick="event.preventDefault();event.stopPropagation();secOjo(this)">👁 Ver montos</button></summary><div class="sec-body">
+        <div id="gest-er-frase" class="simple"></div>
         <div style="overflow-x:auto;"><table id="gest-er" style="font-size:0.8rem;min-width:620px;"></table></div>
         <div class="panel-nota" id="gest-er-nota"></div>
         <div id="gest-er-comp"></div>
-      </div>
-      <div class="panel">
-        <div class="titulo-seccion" style="margin-top:0;">⚖️ 3. Balance <span style="font-weight:600;font-size:0.8rem;color:#64748b;">— ¿qué tiene, qué debe y qué han puesto?</span></div>
+      </div></details>
+      <details class="sec sec-oculta"><summary><span><span class="flecha">▶</span>⚖️ 3. Balance<small>¿Qué tiene Muspel, qué debe y qué han puesto?</small></span><button class="ojo-sec" onclick="event.preventDefault();event.stopPropagation();secOjo(this)">👁 Ver montos</button></summary><div class="sec-body">
+        <div class="simple" id="gest-bal-simple"></div>
         <label style="font-size:0.8rem;font-weight:700;display:block;margin-bottom:8px;">Aportes de Cristian (pesos, total)
           <input id="gest-cristian" type="number" oninput="gestGuardarCristian()" placeholder="0" style="display:block;padding:8px;border:1px solid #cbd5e1;border-radius:8px;width:170px;">
         </label>
         <div id="gest-bal"></div>
         <div class="panel-nota" id="gest-bal-nota"></div>
-      </div>
+      </div></details>
     </div>
     <div class="titulo-seccion">📒 Informes oficiales de Marcela</div>
-    <div class="panel" id="res-bloque">
-      <div class="titulo-seccion" style="margin-top:0;">📈 Estado de Resultados (informe EEFF de Marcela)</div>
+    <details class="sec sec-oculta" id="res-bloque"><summary><span><span class="flecha">▶</span>📈 Estado de resultados de Marcela<small>Lo oficial: ¿ganó o perdió Muspel cada mes?</small></span><button class="ojo-sec" onclick="event.preventDefault();event.stopPropagation();secOjo(this)">👁 Ver montos</button></summary><div class="sec-body">
+      <div class="simple" id="res-simple" style="display:none;"></div>
       <div class="panel-nota">Sube aquí el Excel mensual que te envía Marcela (hoja "EEFF sin CG"). Se lee en tu computador o celular; no se sube a ningún lado. Muestra ingresos, costos, gastos y el resultado de cada mes.</div>
       <input id="res-archivo" type="file" accept=".xlsx,.xls" onchange="resLeerArchivo(this.files[0])" style="padding:6px 0;">
       <button onclick="resLimpiar()" style="background:#fff;color:#b91c1c;border:1px solid #b91c1c;border-radius:10px;padding:6px 12px;font-weight:700;cursor:pointer;margin-left:8px;">Limpiar</button>
@@ -249,7 +259,8 @@
       <div id="res-cards"></div>
       <div style="overflow-x:auto;"><table id="res-tabla" style="font-size:0.78rem;min-width:640px;"></table></div>
       <div id="res-nota" class="panel-nota" style="margin-top:8px;"></div>
-    </div>
+    </div></details>
+    <details class="sec sec-oculta" id="bal-bloque"><summary><span><span class="flecha">▶</span>⚖️ Balance de Marcela (8 columnas)<small>Lo oficial: lo que tiene y lo que debe Muspel</small></span><button class="ojo-sec" onclick="event.preventDefault();event.stopPropagation();secOjo(this)">👁 Ver montos</button></summary><div class="sec-body">
     <div class="banner-info">Sube el Excel que te envía Marcela y se arma solo el balance de 8 columnas, con el resultado: ¿ganancia o pérdida? El archivo se lee en tu computador o celular; no se sube a ningún lado.</div>
     <div class="panel">
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
@@ -273,6 +284,7 @@
       </div>
       <div id="bal-cuadre" class="panel-nota" style="margin-top:8px;"></div>
     </div>
+    </div></details>
   </div>
 
   <!-- PROYECCIÓN -->
@@ -292,6 +304,7 @@
         <button onclick="paOjo()" id="pa-ojo" style="background:#fff;color:#1e293b;border:1px solid #94a3b8;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;">👁 Ver montos</button>
         <button onclick="paReset()" style="background:#fff;color:#b91c1c;border:1px solid #b91c1c;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;">Volver a la base</button>
       </div>
+      <div class="simple" id="pa-simple"></div>
       <div id="pa-cards"></div>
       <div style="overflow-x:auto;"><table style="font-size:0.8rem;min-width:520px;"><thead><tr><th>Mes</th><th>Por qué</th><th class="num">Órdenes</th><th class="num">Neto</th></tr></thead><tbody id="pa-tbody"></tbody></table></div>
       <div id="pa-nota" class="panel-nota" style="margin-top:8px;"></div>
@@ -304,6 +317,7 @@
       <div class="input-row"><label>Valor supuesto por orden ($)</label><input type="number" id="in-valor" value="2070"></div>
       <button onclick="calcularProyeccion()" style="background:var(--azul2);color:#fff;border:none;padding:9px 16px;border-radius:8px;font-weight:700;cursor:pointer;margin-top:6px;">Recalcular</button>
     </div>
+    <div class="simple" id="proy-simple" style="margin-top:12px;"></div>
     <div class="grid">
       <div class="card"><div class="card-label">Ingreso proyectado</div><div class="card-value verde" id="proy-ingreso">—</div></div>
       <div class="card"><div class="card-label">Costos totales del mes</div><div class="card-value rojo" id="proy-costos">—</div></div>
@@ -1211,6 +1225,7 @@ function calcularProyeccion(){
   document.getElementById('proy-costos').textContent = formatoPesos(costosTotales);
   const notaCostos = document.getElementById('proy-nota-costos');
   if(notaCostos) notaCostos.textContent = `Incluye costos operativos (fijos + variables: $${costosOperativosDelMes.toLocaleString('es-CL')}) + gastos personales ($${gastosPersonalesDelMes.toLocaleString('es-CL')}) cargados este mes.`;
+  const _sp=document.getElementById('proy-simple'); if(_sp) _sp.innerHTML='📌 <b>En simple:</b> si este mes se hacen <b>'+ordenes.toLocaleString('es-CL')+'</b> órdenes a <b>'+valor.toLocaleString('es-CL')+' pesos</b> cada una, entrarían <b>'+formatoPesos(ingreso)+'</b>. Los gastos cargados este mes suman <b>'+formatoPesos(costosTotales)+'</b>, así que '+(flujo>=0?'quedarían <b style="color:var(--verde)">':'faltarían <b style="color:var(--rojo)">')+formatoPesos(Math.abs(flujo))+'</b>. Cambia las órdenes o el valor y aprieta "Recalcular" para probar otros escenarios.';
   const flujoEl = document.getElementById('proy-flujo');
   flujoEl.textContent = formatoPesos(flujo);
   flujoEl.className = 'card-value ' + (flujo >= 0 ? 'verde' : 'rojo');
@@ -1234,7 +1249,9 @@ const GESTION_CFG = {
   aportesSocia: 4892000,                                  // camioneta: efectivo Kia 4.000.000 + fondos propios 690.000 + gastos 202.000
   prestamoTercero: 2000000                                // préstamo de palabra, sin intereses (entró 300.000 + 1.700.000)
 };
-function gestOjo(){ const b=document.getElementById('gest-bloque'); const o=!b.classList.contains('gest-oculto'); b.classList.toggle('gest-oculto',o); document.getElementById('gest-ojo').textContent=o?'👁 Ver montos':'🙈 Ocultar montos'; }
+function secOjo(btn){ const d=btn.closest('.sec'); const o=!d.classList.contains('sec-oculta'); d.classList.toggle('sec-oculta',o); btn.textContent=o?'👁 Ver montos':'🙈 Ocultar montos'; }
+function gestOjo(){ const els=[...document.querySelectorAll('#tab-balance details.sec'),document.getElementById('gest-resumen')]; const hayVisible=els.some(e=>!e.classList.contains('sec-oculta')); els.forEach(e=>{ e.classList.toggle('sec-oculta',hayVisible); const b=e.querySelector&&e.querySelector('summary .ojo-sec'); if(b) b.textContent=hayVisible?'👁 Ver montos':'🙈 Ocultar montos'; }); document.getElementById('gest-ojo').textContent=hayVisible?'👁 Ver montos':'🙈 Ocultar montos'; }
+function gestOjoOLD(){ const b=document.getElementById('gest-bloque'); const o=!b.classList.contains('gest-oculto'); b.classList.toggle('gest-oculto',o); document.getElementById('gest-ojo').textContent=o?'👁 Ver montos':'🙈 Ocultar montos'; }
 function gestCaja(){ try{ const v=localStorage.getItem('muspel_gest_caja'); if(v!==null && v!=='') return Number(v); }catch(e){} return GESTION_CFG.cajaBanco; }
 function gestGuardarCaja(){ const v=document.getElementById('gest-caja').value; try{ localStorage.setItem('muspel_gest_caja', v); }catch(e){} pintarGestion(); }
 function gestCristian(){ try{ const v=localStorage.getItem('muspel_gest_cristian'); if(v!==null && v!=='') return Number(v); }catch(e){} return 0; }
@@ -1251,7 +1268,7 @@ function pintarGestion(){
   const ordenAct = ordenMes(mesActualTexto());
   const cam = GESTION_CFG.camioneta, extraMes = {};
   extraMes[cam.mes] = (extraMes[cam.mes]||0) - cam.costo + GESTION_CFG.aportesSocia + GESTION_CFG.prestamoTercero;
-  const todos = [...new Set([...meses.map(x=>x.m), ...Object.keys(extraMes)])].sort((a,b)=>ordenMes(a)-ordenMes(b));
+  const todos = [...new Set([...meses.map(x=>x.m), ...Object.keys(extraMes)])].sort((a,b)=>ordenMes(b)-ordenMes(a));
   el.innerHTML = todos.map(m=>{
     const x = meses.find(y=>y.m===m) || {entra:0,sale:0};
     const op = x.entra - x.sale, ex = extraMes[m]||0, tot = op+ex;
@@ -1275,12 +1292,13 @@ function pintarGestion(){
   const cats = Object.keys(cat).sort();
   const res = {}; ms.forEach(m=>{ res[m] = ing[m] - cats.reduce((a,k)=>a+(cat[k][m]||0),0); });
   const sum = o => ms.reduce((a,m)=>a+(o[m]||0),0);
-  let h = '<thead><tr><th>Concepto</th>'+ms.map(m=>'<th class="num" style="text-transform:capitalize;">'+m.split(' ')[0]+'</th>').join('')+'<th class="num">Total</th></tr></thead><tbody>';
-  h += '<tr style="background:#e2e8f0;font-weight:800;"><td>Lo que ganamos (ingresos, sin IVA)</td>'+ms.map(m=>'<td class="num">'+mp(ing[m]||0)+'</td>').join('')+'<td class="num">'+mp(sum(ing))+'</td></tr>';
-  cats.forEach(k=>{ h += '<tr><td style="padding-left:20px;">− '+String(k).replace(/</g,'&lt;')+'</td>'+ms.map(m=>'<td class="num">'+mp(cat[k][m]||0)+'</td>').join('')+'<td class="num">'+mp(sum(cat[k]))+'</td></tr>'; });
+  const msD=[...ms].reverse();
+  let h = '<thead><tr><th>Concepto</th>'+msD.map(m=>'<th class="num" style="text-transform:capitalize;">'+m.split(' ')[0]+'</th>').join('')+'<th class="num">Total</th></tr></thead><tbody>';
+  h += '<tr style="background:#e2e8f0;font-weight:800;"><td>Lo que ganamos (ingresos, sin IVA)</td>'+msD.map(m=>'<td class="num">'+mp(ing[m]||0)+'</td>').join('')+'<td class="num">'+mp(sum(ing))+'</td></tr>';
+  cats.forEach(k=>{ h += '<tr><td style="padding-left:20px;">− '+String(k).replace(/</g,'&lt;')+'</td>'+msD.map(m=>'<td class="num">'+mp(cat[k][m]||0)+'</td>').join('')+'<td class="num">'+mp(sum(cat[k]))+'</td></tr>'; });
   const costTot = {}; ms.forEach(m=>{ costTot[m]=ing[m]-res[m]; });
-  h += '<tr style="font-weight:700;border-top:1px solid #94a3b8;"><td>Lo que gastamos (total)</td>'+ms.map(m=>'<td class="num">'+mp(costTot[m])+'</td>').join('')+'<td class="num">'+mp(sum(costTot))+'</td></tr>';
-  h += '<tr style="background:#1e293b;color:#fff;font-weight:800;"><td>Queda ('+(sum(res)>=0?'ganancia':'pérdida')+')</td>'+ms.map(m=>'<td class="num">'+mp(res[m])+'</td>').join('')+'<td class="num">'+mp(sum(res))+'</td></tr></tbody>';
+  h += '<tr style="font-weight:700;border-top:1px solid #94a3b8;"><td>Lo que gastamos (total)</td>'+msD.map(m=>'<td class="num">'+mp(costTot[m])+'</td>').join('')+'<td class="num">'+mp(sum(costTot))+'</td></tr>';
+  h += '<tr style="background:#1e293b;color:#fff;font-weight:800;"><td>Queda ('+(sum(res)>=0?'ganancia':'pérdida')+')</td>'+msD.map(m=>'<td class="num">'+mp(res[m])+'</td>').join('')+'<td class="num">'+mp(sum(res))+'</td></tr></tbody>';
   document.getElementById('gest-er').innerHTML = h;
   const mAct = ms.filter(m=>ordenMes(m)===ordenAct)[0] || ms[ms.length-1];
   const resTot = sum(res);
@@ -1327,6 +1345,11 @@ function pintarGestion(){
     + '</tbody></table></div>';
   document.getElementById('gest-bal-nota').textContent = 'Cómo leerlo: lo que Muspel tiene menos lo que debe tiene que ser igual a lo que ustedes han puesto más lo que se ha ganado. La "diferencia por explicar" muestra qué falta: puede ser plata que ha aportado Cristian, gastos que faltan en Costos, o IVA y cuentas por pagar que esta vista no incluye. El balance de Marcela lo aclara.';
 
+  // ---- Explicaciones en palabras simples ----
+  const _op = (todos.map(m=>{const x=meses.find(y=>y.m===m)||{entra:0,sale:0}; return {m,e:x.entra,s:x.sale};}).filter(x=>x.m===(mesActualTexto()))[0]) || null;
+  const _pre = _op ? ('este mes ('+_op.m.split(' ')[0]+') entra <b>'+mp(_op.e)+'</b> y sale <b>'+mp(_op.s)+'</b>, así que '+(_op.e-_op.s>=0?'sobra':'falta')+' <b>'+mp(Math.abs(_op.e-_op.s))+'</b>. ') : '';
+  document.getElementById('gest-flujo-simple').innerHTML = '📌 <b>En simple:</b> '+_pre+'Hoy hay <b>'+mp(caja)+'</b> en el banco y ALAS nos debe <b>'+mp(porCobrar)+'</b>. Los meses más nuevos están arriba.';
+  document.getElementById('gest-bal-simple').innerHTML = '📌 <b>En simple:</b> Muspel tiene <b>'+mp(activos)+'</b> (banco, lo que ALAS nos debe y la camioneta) y debe <b>'+mp(pasivos)+'</b> a David. Es decir, la empresa vale unos <b>'+mp(activos-pasivos)+'</b>. '+(Math.abs(diff)<50000?'Las cuentas cuadran. ✅':'Lo que ustedes pusieron más lo ganado da <b>'+mp(patrimonioEsperado)+'</b>; la diferencia de <b>'+mp(Math.abs(diff))+'</b> se explica por gastos que faltan cargar, aportes de Cristian o IVA.');
   // ---- Resumen "¿Cómo vamos?" ----
   const carta = (t,v,color,sub)=>`<div class="card" style="border-top:4px solid ${color};"><div class="card-label">${t}</div><div class="card-value">${mp(v)}</div><div class="card-sub">${sub}</div></div>`;
   document.getElementById('gest-resumen').innerHTML = '<div class="grid">'
@@ -1429,6 +1452,7 @@ function balPintar(){
   const periodo = (document.getElementById('bal-periodo').value||'').trim();
   const esGan = util >= 0;
   ver.innerHTML = `<div class="grid"><div class="card" style="border-top:4px solid ${esGan?'var(--verde)':'var(--rojo)'};"><div class="card-label">Resultado${periodo?' — '+periodo.replace(/</g,'&lt;'):''}</div><div class="card-value ${esGan?'verde':'rojo'}">${esGan?'GANANCIA':'PÉRDIDA'} de ${formatoPesos(Math.abs(util))}</div></div><div class="card"><div class="card-label">Ingresos (columna Ganancia)</div><div class="card-value">${formatoPesos(T.gan)}</div></div><div class="card"><div class="card-label">Gastos (columna Pérdida)</div><div class="card-value">${formatoPesos(T.per)}</div></div></div>`;
+  ver.innerHTML += `<div class="simple" style="margin-top:10px;">📌 <b>En simple:</b> con el balance de Marcela${periodo?' ('+periodo.replace(/</g,'&lt;')+')':''}, Muspel ${esGan?'<b style="color:var(--verde)">ganó</b>':'<b style="color:var(--rojo)">perdió</b>'} <span class="gest-m">${formatoPesos(Math.abs(util))}</span>: le entró <span class="gest-m">${formatoPesos(T.gan)}</span> y gastó <span class="gest-m">${formatoPesos(T.per)}</span>. Lo que tiene la empresa es <span class="gest-m">${formatoPesos(T.act)}</span> y lo que debe es <span class="gest-m">${formatoPesos(T.pas)}</span>.</div>`;
   const okMov = Math.abs(T.d-T.c) < 1, okSal = Math.abs(T.sd-T.sa) < 1;
   document.getElementById('bal-cuadre').innerHTML = (okMov && okSal) ? '✅ El balance cuadra (Débitos = Créditos y Saldo deudor = Saldo acreedor).' : `⚠️ El balance no cuadra: Débitos − Créditos = ${formatoPesos(T.d-T.c)}; Saldo deudor − Saldo acreedor = ${formatoPesos(T.sd-T.sa)}. Revisa que el Excel traiga todas las cuentas.`;
 }
@@ -1481,7 +1505,7 @@ function resLeerArchivo(file){
 function resLimpiar(){ _res=null; try{ localStorage.removeItem('muspel_res_eeff'); }catch(e){} document.getElementById('res-archivo').value=''; resPintar(); }
 function resPintar(){
   const tb=document.getElementById('res-tabla'), cards=document.getElementById('res-cards'), nota=document.getElementById('res-nota');
-  if(!_res){ tb.innerHTML=''; cards.innerHTML=''; nota.textContent=''; return; }
+  if(!_res){ tb.innerHTML=''; cards.innerHTML=''; nota.textContent=''; const sp0=document.getElementById('res-simple'); if(sp0) sp0.style.display='none'; return; }
   const f=n=>n===null?'':formatoPesos(n);
   const n=_res.cols.length, last=n-1;
   const ult=_res.filas.filter(x=>x.tipo==='margen' && /^resultados?$/i.test(x.t))[0];
@@ -1491,7 +1515,7 @@ function resPintar(){
   const card=(l,v,col)=>`<div class="card" style="border-top:4px solid ${col};"><div class="card-label">${l} — ${_resEsc(_res.cols[last])}</div><div class="card-value">${v===undefined?'—':formatoPesos(v.vals[last]||0)}</div></div>`;
   let acum=0, ok=false; if(ult){ acum=(ult.tot!==undefined)?ult.tot:ult.vals.reduce((a,b)=>a+(b||0),0); ok=true; }
   cards.innerHTML='<div class="grid">'+card('Ingresos',ing,'var(--verde)')+card('Costos',cos,'#f59e0b')+card('Gastos adm.',gas,'#f59e0b')+card('Resultado',ult,(ult&&ult.vals[last]>=0)?'var(--verde)':'var(--rojo)')+'</div>';
-  let h='<thead><tr><th>Cuenta</th>'+_res.cols.map(c=>'<th class="num">'+_resEsc(c)+'</th>').join('')+'<th class="num">Total período</th></tr></thead><tbody>';
+  let h='<thead><tr><th>Cuenta</th>'+[..._res.cols].reverse().map(c=>'<th class="num">'+_resEsc(c)+'</th>').join('')+'<th class="num">Total período</th></tr></thead><tbody>';
   _res.filas.forEach(x=>{
     const sum=(x.tot!==undefined)?x.tot:x.vals.reduce((a,b)=>a+(b||0),0); const tiene=x.vals.some(v=>v!==null);
     let st='';
@@ -1500,9 +1524,11 @@ function resPintar(){
     else if(x.tipo==='total') st='font-weight:700;border-top:1px solid #94a3b8;';
     else if(x.tipo==='margen') st='background:#1e293b;color:#fff;font-weight:800;';
     const pad=x.tipo==='cuenta'?'padding-left:24px;':(x.tipo==='sub'?'padding-left:10px;':'');
-    h+=`<tr style="${st}"><td style="${pad}">${_resEsc(x.t.replace(/^Totales\s+/i,'Total '))}</td>`+x.vals.map(v=>`<td class="num">${f(v)}</td>`).join('')+`<td class="num">${tiene?formatoPesos(sum):''}</td></tr>`;
+    h+=`<tr style="${st}"><td style="${pad}">${_resEsc(x.t.replace(/^Totales\s+/i,'Total '))}</td>`+[...x.vals].reverse().map(v=>`<td class="num">${f(v)}</td>`).join('')+`<td class="num">${tiene?formatoPesos(sum):''}</td></tr>`;
   });
   tb.innerHTML=h+'</tbody>';
+  try{ const sp=document.getElementById('res-simple'); const M=n=>'<span class="gest-m">'+formatoPesos(Math.abs(n))+'</span>'; const rl=ult?(ult.vals[last]||0):0;
+    sp.style.display=''; sp.innerHTML='📌 <b>En simple:</b> según Marcela, en <b>'+_resEsc(_res.cols[last])+'</b> Muspel '+(rl>=0?'<b style="color:var(--verde)">ganó ':'<b style="color:var(--rojo)">perdió ')+M(rl)+'</b>. Entraron '+M(ing?ing.vals[last]||0:0)+' y se gastaron '+M((cos?cos.vals[last]||0:0)+(gas?gas.vals[last]||0:0))+' (costos y gastos de administración). Sumando todos los meses, '+(acum>=0?'<b style="color:var(--verde)">ganó ':'<b style="color:var(--rojo)">perdió ')+M(acum)+'</b>. Los meses más nuevos están a la izquierda. Este es el informe oficial; si tu vista rápida muestra más ganancia, es porque a la hoja Costos le faltan gastos.'; }catch(e){}
   nota.textContent=_res.cum?'El Excel viene como saldo acumulado: el panel calcula cada mes por diferencia. "Total período" es el acumulado a la fecha.':'Cada mes muestra solo lo de ese mes. La columna "Total período" la calcula el panel sumando los meses (no usa la columna Acumulado del Excel, para no contar doble).';
 }
 (function(){ try{ const r=JSON.parse(localStorage.getItem('muspel_res_eeff')||'null'); if(r&&r.filas&&r.v===2){ _res=r; window.addEventListener('DOMContentLoaded',resPintar); if(document.readyState!=='loading') resPintar(); } }catch(e){} })();
@@ -1532,6 +1558,7 @@ function paCalc(){
   const c=(l,val,col)=>`<div class="card" style="border-top:4px solid ${col};"><div class="card-label">${l}</div><div class="card-value plata">${formatoPesos(val)}</div></div>`;
   const mx=o.indexOf(Math.max.apply(null,o));
   document.getElementById('pa-cards').innerHTML='<div class="grid">'+c('Año (neto)',tn,'var(--verde)')+c('Escenario flojo (−20%)',Math.round(tn*0.8),'#f59e0b')+c('Escenario bueno (+20%)',Math.round(tn*1.2),'var(--azul2)')+'</div>';
+  const _ps=document.getElementById('pa-simple'); if(_ps) _ps.innerHTML='📌 <b>En simple:</b> es lo que ALAS te pagaría en 2027 si se hacen las órdenes de la tabla a '+v.toLocaleString('es-CL')+' pesos cada una. En total serían unas <b class="plata">'+formatoPesos(tn)+'</b> en el año (sin IVA y antes de descontar el arriendo de los vehículos). Si el año sale más flojo (−20%) serían <b class="plata">'+formatoPesos(Math.round(tn*0.8))+'</b>, y si sale mejor (+20%), <b class="plata">'+formatoPesos(Math.round(tn*1.2))+'</b>. Puedes cambiar las órdenes de cada mes y se recalcula solo. Ojo: esto es lo que entra, no lo que queda; a esto hay que restarle los gastos.';
   document.getElementById('pa-nota').textContent='Total: '+to.toLocaleString('es-CL')+' órdenes en el año. Mes más fuerte: '+PA_BASE[mx][0]+'. Valor usado por orden: '+v+' pesos (incluye el bono elegido).';
 }
 function paOjo(){ const t=document.getElementById('proy-anual'); const ocultar=!t.classList.contains('plata-oculta'); t.classList.toggle('plata-oculta',ocultar); document.getElementById('pa-ojo').textContent=ocultar?'👁 Ver montos':'🙈 Ocultar montos'; }
