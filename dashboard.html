@@ -280,6 +280,11 @@
         <div id="gest-bal"></div>
         <div class="panel-nota" id="gest-bal-nota"></div>
       </div></details>
+      <details class="sec sec-oculta" id="gest-res-sec"><summary><span><span class="flecha">▶</span>💼 4. Reservas<small>Lo que hay que apartar cada mes y confirmar que ya está en la cuenta de la empresa</small></span><button class="ojo-sec" onclick="event.preventDefault();event.stopPropagation();secOjo(this)">👁 Ver montos</button></summary><div class="sec-body">
+        <div class="simple" id="gest-res-simple"></div>
+        <div style="overflow-x:auto;"><table style="min-width:620px;"><thead><tr><th>Mes</th><th class="num">Entró a la cuenta</th><th class="num">Reserva</th><th class="num">Crecimiento</th><th class="num">Total a apartar</th><th>¿Ya está en la cuenta?</th></tr></thead><tbody id="gest-res-tabla"></tbody></table></div>
+        <div class="panel-nota" id="gest-res-nota"></div>
+      </div></details>
     </div>
     <div class="titulo-seccion">📒 Informes oficiales de Marcela</div>
     <details class="sec sec-oculta" id="res-bloque"><summary><span><span class="flecha">▶</span>📈 Estado de resultados de Marcela<small>Lo oficial: ¿ganó o perdió Muspel cada mes?</small></span><button class="ojo-sec" onclick="event.preventDefault();event.stopPropagation();secOjo(this)">👁 Ver montos</button></summary><div class="sec-body">
@@ -1278,11 +1283,14 @@ document.querySelectorAll('.tab').forEach(tab => {
 const GESTION_CFG = {
   cajaBanco: 1300000, cajaFecha: '11-12-2026',          // saldo Bci informado por Kathy (aprox.)
   camioneta: { mes:'diciembre 2026', costo: 7692000 },   // 7.490.000 + 202.000 de gastos de transferencia
+  reservaPct: 10, crecimientoPct: 10,                     // reglas fijas de reservas (sobre lo que entra a la cuenta cada mes)
   aportesCapital: 6000000,                                // Kathy completó los 6.000.000 que faltaban del capital (12-12-2026)
   aportesSocia: 4892000,                                  // camioneta: efectivo Kia 4.000.000 + fondos propios 690.000 + gastos 202.000
   prestamoTercero: 2000000                                // préstamo de palabra, sin intereses (entró 300.000 + 1.700.000)
 };
 function secOjo(btn){ const d=btn.closest('.sec'); const o=!d.classList.contains('sec-oculta'); d.classList.toggle('sec-oculta',o); btn.textContent=o?'👁 Ver montos':'🙈 Ocultar montos'; }
+function gestResConf(){ try{ return JSON.parse(localStorage.getItem('muspel_gest_reservas')||'{}')||{}; }catch(e){ return {}; } }
+function gestResMarcar(m,chk){ const c=gestResConf(); if(chk){ c[m]={fecha:new Date().toLocaleDateString('es-CL')}; } else { delete c[m]; } try{ localStorage.setItem('muspel_gest_reservas',JSON.stringify(c)); }catch(e){} pintarGestion(); }
 function gestOjo(){ const els=[...document.querySelectorAll('#tab-balance details.sec'),document.getElementById('gest-resumen')]; const hayVisible=els.some(e=>!e.classList.contains('sec-oculta')); els.forEach(e=>{ e.classList.toggle('sec-oculta',hayVisible); const b=e.querySelector&&e.querySelector('summary .ojo-sec'); if(b) b.textContent=hayVisible?'👁 Ver montos':'🙈 Ocultar montos'; }); document.getElementById('gest-ojo').textContent=hayVisible?'👁 Ver montos':'🙈 Ocultar montos'; }
 function gestOjoOLD(){ const b=document.getElementById('gest-bloque'); const o=!b.classList.contains('gest-oculto'); b.classList.toggle('gest-oculto',o); document.getElementById('gest-ojo').textContent=o?'👁 Ver montos':'🙈 Ocultar montos'; }
 function gestCaja(){ try{ const v=localStorage.getItem('muspel_gest_caja'); if(v!==null && v!=='') return Number(v); }catch(e){} return GESTION_CFG.cajaBanco; }
@@ -1378,6 +1386,18 @@ function pintarGestion(){
     + '</tbody></table></div>';
   document.getElementById('gest-bal-nota').textContent = 'Cómo leerlo: lo que Muspel tiene menos lo que debe tiene que ser igual a lo que ustedes han puesto más lo que se ha ganado. La "diferencia por explicar" muestra qué falta: puede ser plata que ha aportado Cristian, gastos que faltan en Costos, o IVA y cuentas por pagar que esta vista no incluye. El balance de Marcela lo aclara.';
 
+  // ---- Reservas ----
+  try{
+    const rp=GESTION_CFG.reservaPct/100, cp=GESTION_CFG.crecimientoPct/100, conf=gestResConf();
+    const rm=meses.filter(x=>ordenMes(x.m)<=ordenAct && x.entra>0).sort((a,b)=>ordenMes(b.m)-ordenMes(a.m));
+    let tApart=0, tConf=0;
+    const filasR=rm.map(x=>{ const r=Math.round(x.entra*rp), c=Math.round(x.entra*cp), t=r+c; const ok=conf[x.m]; tApart+=t; if(ok) tConf+=t;
+      const mq=x.m.replace(/'/g,'');
+      return '<tr><td style="text-transform:capitalize;">'+x.m+'</td><td class="num">'+mp(x.entra)+'</td><td class="num">'+mp(r)+'</td><td class="num">'+mp(c)+'</td><td class="num" style="font-weight:800;">'+mp(t)+'</td><td><label style="cursor:pointer;font-weight:700;"><input type="checkbox" '+(ok?'checked ':'')+'onchange="gestResMarcar(\''+mq+'\',this.checked)" style="width:18px;height:18px;vertical-align:middle;"> '+(ok?'✅ Confirmado el '+ok.fecha:'Por confirmar')+'</label></td></tr>'; }).join('');
+    document.getElementById('gest-res-tabla').innerHTML = filasR || '<tr><td colspan="6" style="text-align:center;color:#94a3b8;">Aún no hay ingresos para apartar</td></tr>';
+    document.getElementById('gest-res-simple').innerHTML = '📌 <b>En simple:</b> de cada pago que entra a la cuenta de la empresa se aparta el <b>'+GESTION_CFG.reservaPct+'%</b> para la reserva (colchón para meses flojos) y el <b>'+GESTION_CFG.crecimientoPct+'%</b> para crecimiento (próxima camioneta). En total hay que apartar <b>'+mp(tApart)+'</b>; ya confirmaste <b>'+mp(tConf)+'</b> y falta confirmar <b>'+mp(tApart-tConf)+'</b>. Cuando pases la plata a la cuenta de reserva, marca la casilla del mes.';
+    document.getElementById('gest-res-nota').textContent='Se calcula sobre lo que realmente entra a la cuenta cada mes (no incluye préstamo ni aportes). Los porcentajes están fijos. Las casillas se guardan en este navegador.';
+  }catch(e){ console.error('reservas',e); }
   // ---- Explicaciones en palabras simples ----
   const _op = (todos.map(m=>{const x=meses.find(y=>y.m===m)||{entra:0,sale:0}; return {m,e:x.entra,s:x.sale};}).filter(x=>x.m===(mesActualTexto()))[0]) || null;
   const _pre = _op ? ('este mes ('+_op.m.split(' ')[0]+') entra <b>'+mp(_op.e)+'</b> y sale <b>'+mp(_op.s)+'</b>, así que '+(_op.e-_op.s>=0?'sobra':'falta')+' <b>'+mp(Math.abs(_op.e-_op.s))+'</b>. ') : '';
