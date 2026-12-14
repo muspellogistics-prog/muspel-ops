@@ -226,6 +226,7 @@
       <div class="titulo-seccion" style="margin-top:0;">1️⃣ Plata que entra</div>
       <div class="input-row"><label for="cta-mes">Mes de servicio a repartir</label><select id="cta-mes" onchange="ctaGuardar()" style="border:1.5px solid var(--borde);border-radius:8px;padding:7px 10px;font-size:0.88rem;"></select></div>
       <div class="input-row"><label for="cta-otros">Otros ingresos del mes, neto sin IVA (ej. clientes propios)</label><input id="cta-otros" type="number" min="0" placeholder="0" oninput="ctaGuardar()"></div>
+      <div class="input-row"><label for="cta-desc">Arriendo de camioneta que ALAS descuenta de la liquidación</label><input id="cta-desc" type="number" min="0" oninput="ctaGuardar()"></div>
       <div class="grid" id="cta-ingreso-cards"></div>
     </div>
     <div class="panel">
@@ -240,6 +241,10 @@
       <div style="overflow-x:auto;"><table style="min-width:620px;"><thead><tr><th>Cuenta</th><th class="num">%</th><th class="num">o monto fijo $</th><th class="num">Debería tener</th><th class="num">Saldo real hoy</th><th class="num">Diferencia</th></tr></thead><tbody id="cta-tabla"></tbody></table></div>
       <div id="cta-aviso" style="margin-top:10px;"></div>
       <div class="panel-nota" id="cta-fecha-real" style="margin-top:8px;"></div>
+    </div>
+    <div class="panel" style="border-left:4px solid var(--verde);">
+      <div class="titulo-seccion" style="margin-top:0;">🗓️ Cuándo reservar cada cosa (propuesta)</div>
+      <div id="cta-calendario"></div>
     </div>
     <div class="panel">
       <div class="titulo-seccion" style="margin-top:0;">📅 Plan 2027 mes a mes (con la proyección de órdenes)</div>
@@ -1662,6 +1667,7 @@ function ctaSueldoMes(anio, mesIdx){
   const ret = Math.round(bruto*pct/100);
   return { bruto, ret, liq: bruto-ret, dias, pct };
 }
+const CTA_DESCUENTO_ARRIENDO = 700000; // ALAS descuenta el arriendo de la camioneta de su pago (sep 693.603, oct 696.706).
 const CTA_PPM_DEFAULT = 0.25; // % sobre ingreso neto (Pro Pyme, primeros años). Confirmar con Marcela.
 function ctaCargar(){ try{ return JSON.parse(localStorage.getItem('muspel_cuentas')||'{}')||{}; }catch(e){ return {}; } }
 function ctaNum(id){ const el=document.getElementById(id); const v=el?Number(el.value):0; return isNaN(v)?0:v; }
@@ -1670,6 +1676,7 @@ function ctaGuardar(){
   const d = ctaCargar();
   d.mes = document.getElementById('cta-mes').value;
   d.otros = document.getElementById('cta-otros').value;
+  d.desc = document.getElementById('cta-desc').value;
   d.credito = document.getElementById('cta-credito').value;
   d.ppm = document.getElementById('cta-ppm').value;
   d.meta = document.getElementById('cta-meta').value;
@@ -1705,6 +1712,7 @@ function pintarCuentas(desdeInput){
     sel.innerHTML = meses.map(m=>'<option value="'+m+'"'+(m===mes?' selected':'')+' style="text-transform:capitalize;">'+m+(LIQUIDACIONES_ALAS[m]?' ✔ liquidación ALAS':' (estimado)')+'</option>').join('');
     const set=(id,v)=>{ const el=document.getElementById(id); if(el && document.activeElement!==el) el.value=v; };
     set('cta-otros', d.otros||'');
+    set('cta-desc', d.desc!=null && d.desc!=='' ? d.desc : CTA_DESCUENTO_ARRIENDO);
     set('cta-credito', d.credito!=null && d.credito!=='' ? d.credito : CTA_CREDITO_DEFAULT);
     set('cta-ppm', d.ppm!=null && d.ppm!=='' ? d.ppm : CTA_PPM_DEFAULT);
     set('cta-meta', d.meta!=null && d.meta!=='' ? d.meta : CTA_META_CAMIONETA);
@@ -1721,7 +1729,8 @@ function pintarCuentas(desdeInput){
   document.getElementById('cta-ingreso-cards').innerHTML =
     card('Ingreso neto (sin IVA)', mp(neto), liq?'Liquidación ALAS'+(otros?' + otros':''):'Estimado de Cierres'+(otros?' + otros':''), 'verde') +
     card('IVA cobrado (débito)', mp(ivaDeb), '19% del neto') +
-    card('Total que entra al banco', mp(totalEntra), 'neto + IVA', 'verde');
+    card('Total facturado', mp(totalEntra), 'neto + IVA') +
+    card('Llega al banco', mp(Math.max(0,totalEntra-ctaNum('cta-desc'))), 'menos el arriendo que descuenta ALAS', 'verde');
   // 2. Impuestos
   const credito = Math.max(0, ctaNum('cta-credito'));
   const ppmTasa = Math.max(0, ctaNum('cta-ppm'));
@@ -1752,7 +1761,8 @@ function pintarCuentas(desdeInput){
   const sumaFijos = filas.reduce((a,x)=>a+x.fijo,0);
   const paraPct = Math.max(0, resto - sumaFijos);
   const sumaPct = filas.filter(x=>!x.fijo).reduce((a,x)=>a+x.pct,0);
-  filas.forEach(x=>{ x.deberia = x.fijo ? x.fijo : Math.round(paraPct * x.pct/100); });
+  const descArr = Math.max(0, ctaNum('cta-desc'));
+  filas.forEach(x=>{ x.deberia = x.fijo ? x.fijo : Math.round(paraPct * x.pct/100); if(x.c.id==='operacion'){ x.presupuesto = x.deberia; x.deberia = Math.max(0, x.deberia - descArr); } });
   const todas = [{c:{id:'impuestos',nombre:'🧾 Impuestos (IVA + PPM + retención)'}, deberia:impuestos, auto:true, realTxt:(guard.impuestos&&guard.impuestos.real)||''}].concat(filas);
   let totDeb=0, totReal=0, totDebReal=0, hayReal=false;
   const inp = (id,v,ph,w)=>'<input id="'+id+'" type="number" value="'+(v==null?'':v)+'" placeholder="'+ph+'" oninput="ctaGuardar()" style="width:'+w+'px;border:1.5px solid var(--borde);border-radius:8px;padding:6px 8px;text-align:right;">';
@@ -1790,7 +1800,32 @@ function pintarCuentas(desdeInput){
   document.getElementById('cta-aviso').innerHTML = avisos.map(a=>'<div class="banner-alerta" style="margin-bottom:8px;">'+a+'</div>').join('') +
     '<div class="panel-nota" style="margin:0;">Después de impuestos quedan <b class="plata">'+mp(resto)+'</b> para repartir'+(sumaFijos?' (montos fijos: <span class="plata">'+mp(sumaFijos)+'</span>; por %: <span class="plata">'+mp(paraPct)+'</span>)':'')+'. <b>Sobra</b> = puedes mover esa plata a otra cuenta que le falte. <b>Falta</b> = transfiere ese monto a esa cuenta.</div>';
   try{ ctaPlan(filas, credito, ppmTasa); }catch(e){ console.error('plan', e); }
+  try{ ctaCalendario(todas, impuestos, ivaPagar, ppm, retencion, sueldoHoy, descArr, Math.max(0,totalEntra-descArr), mes); }catch(e){ console.error('calendario', e); }
   document.getElementById('cta-fecha-real').textContent = d.fechaReal ? 'Saldos reales anotados el '+d.fechaReal+'.' : 'Anota el saldo real de cada cuenta (lo que ves en el banco hoy) para comparar.';
+}
+// Calendario de reservas: qué transferir y cuándo, con los montos del mes elegido.
+function ctaCalendario(todas, impuestos, ivaPagar, ppm, retencion, sueldoHoy, descArr, llega, mes){
+  const el=document.getElementById('cta-calendario'); if(!el) return;
+  const mp=n=>'<span class="plata">'+formatoPesos(n)+'</span>';
+  const deb=k=>{ const x=todas.find(y=>y.c.id===k); return x?x.deberia:0; };
+  const t=CTA_TRABAJADORES[0]||{valorDia:0};
+  const semBruto=t.valorDia*3, semRet=Math.round(semBruto*(CTA_RETENCION[new Date().getFullYear()]||16)/100);
+  const paso=(n,cuando,que)=>'<div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--borde);"><div style="min-width:28px;height:28px;border-radius:50%;background:var(--azul);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;">'+n+'</div><div><div style="font-weight:800;color:var(--azul);">'+cuando+'</div><div style="font-size:0.84rem;line-height:1.55;margin-top:2px;">'+que+'</div></div></div>';
+  el.innerHTML =
+    paso(1,'El día que llega el pago de ALAS (fin de mes)',
+      'Llegan '+mp(llega)+' (liquidación de <span style="text-transform:capitalize;">'+mes+'</span>, ya sin el arriendo de la camioneta). <b>Ese mismo día</b> repártelos así:<br>'+
+      '🧾 Impuestos '+mp(deb('impuestos'))+' · 👥 Sueldos '+mp(deb('sueldos'))+' · 🚐 Operación '+mp(deb('operacion'))+' · 🛟 Imprevistos '+mp(deb('imprevistos'))+' · 🚀 Inversión '+mp(deb('inversion'))+' · 💰 Utilidades '+mp(deb('utilidades'))+'.<br>'+
+      '<span style="color:var(--gris);">Primero Impuestos y Sueldos, porque esa plata no es de Muspel. El arriendo ('+mp(descArr)+') no se transfiere: ALAS ya lo descontó.</span>') +
+    paso(2,'Día 5 de cada mes (enero a octubre 2027)',
+      'Desde Operación: cuota al tío de Cristian, '+mp(200000)+'. Son 10 cuotas hasta completar los $2.000.000.') +
+    paso(3,'Cada viernes',
+      'Desde Sueldos: pago al apoyo por su semana (3 días × '+mp(t.valorDia)+' = '+mp(semBruto)+' bruto, '+mp(semBruto-semRet)+' líquido). Haz la boleta de terceros. La retención ('+mp(semRet)+') queda guardada en Impuestos.') +
+    paso(4,'Día 20 de cada mes',
+      'Desde Impuestos: pagar el F29 del mes anterior. Este mes son '+mp(impuestos)+' (IVA '+mp(ivaPagar)+' + PPM '+mp(ppm)+(retencion?' + retención '+mp(retencion):'')+'). Antes, revisa en el SII que el IVA crédito calce con el que anotaste arriba.') +
+    paso(5,'Último día de cada mes',
+      'Mira el saldo de cada cuenta en el banco, anótalo en la tabla de arriba ("Saldo real hoy") y mueve lo que diga <b>Falta</b> o <b>Sobra</b>.') +
+    paso(6,'Cada 3 meses (marzo, junio, septiembre, diciembre)',
+      'Revisa Utilidades e Inversión. <b>Inversión no se toca</b> hasta comprar la camioneta. Utilidades se reparten entre socios solo si Imprevistos tiene al menos 1 mes de Operación ('+mp(deb('operacion')+deb('sueldos'))+').');
 }
 function ctaPlan(filas, credito, ppmTasa){
   const tb=document.getElementById('cta-plan'); if(!tb) return;
