@@ -245,7 +245,7 @@
       <div class="titulo-seccion" style="margin-top:0;">📅 Plan 2027 mes a mes (con la proyección de órdenes)</div>
       <div class="panel-nota">Usa las órdenes de la pestaña 🎯 Proyección × el valor por orden de esa misma pestaña, y tus % y montos fijos de arriba. Así ves los meses flojos (donde no queda nada para repartir) y cuánto vas juntando para la camioneta propia.</div>
       <div class="input-row"><label for="cta-meta">Meta camioneta propia ($)</label><input id="cta-meta" type="number" min="0" oninput="ctaGuardar()"></div>
-      <div style="overflow-x:auto;"><table style="min-width:760px;font-size:0.8rem;"><thead><tr><th>Mes</th><th class="num">Órdenes</th><th class="num">Neto</th><th class="num">Impuestos</th><th class="num">Operación</th><th class="num">Sueldos</th><th class="num">Utilidades</th><th class="num">Imprevistos</th><th class="num">Inversión</th><th class="num">Inversión acumulada</th></tr></thead><tbody id="cta-plan"></tbody></table></div>
+      <div style="overflow-x:auto;"><table style="min-width:760px;font-size:0.8rem;"><thead><tr><th>Mes</th><th class="num">Órdenes</th><th class="num">Neto</th><th class="num">Impuestos</th><th class="num">Operación</th><th class="num">Sueldos (líquido)</th><th class="num">Utilidades</th><th class="num">Imprevistos</th><th class="num">Inversión</th><th class="num">Inversión acumulada</th></tr></thead><tbody id="cta-plan"></tbody></table></div>
       <div class="panel-nota" id="cta-plan-nota" style="margin-top:8px;"></div>
     </div>
   </div>
@@ -1627,8 +1627,9 @@ const CTA_CUENTAS = [
   // Propuesta 12-12-2026 con costos reales (hoja Costos) y proyección 2027:
   // Operación = monto fijo 1.950.000 (arriendo camioneta ALAS ~705.000, bodega 500.000,
   // petróleo ~350.000, servicios y peajes ~195.000, cuota préstamo 200.000 x 10 meses).
-  // 12-12-2026: los socios aún no sacan sueldo -> Sueldos 0% y ese 40% pasa a Inversión.
-  {id:'sueldos',     nombre:'👥 Sueldos',     pct:0},
+  // Sueldos = sueldos de TRABAJADORES (no socios). Se calcula solo con CTA_TRABAJADORES:
+  // la cuenta Sueldos guarda el líquido y la retención va a la cuenta Impuestos (F29).
+  {id:'sueldos',     nombre:'👥 Sueldos trabajadores', pct:0},
   {id:'operacion',   nombre:'🚐 Operación',   pct:0, fijo:1950000},
   {id:'utilidades',  nombre:'💰 Utilidades',  pct:10},
   {id:'imprevistos', nombre:'🛟 Imprevistos', pct:15},
@@ -1636,6 +1637,31 @@ const CTA_CUENTAS = [
 ];
 const CTA_CREDITO_DEFAULT = 190000; // IVA crédito estimado al mes (petróleo, arriendo camioneta, servicios). Cambiar por el del F29.
 const CTA_META_CAMIONETA = 7700000;
+// Trabajadores (14-12-2026): apoyo por boleta de prestación de servicios de terceros,
+// 27.230 bruto por día, martes, miércoles y jueves, desde el 09-12-2026.
+// Costo Muspel = bruto. Retención 15,25% (2026) / 16% (2027, confirmar con Marcela).
+const CTA_TRABAJADORES = [
+  { nombre:'Apoyo (boleta de terceros)', valorDia:27230, diasSemana:[2,3,4], desde:'2026-12-09' }
+];
+const CTA_RETENCION = { 2026:15.25, 2027:16, 2028:17 };
+// Sueldo de un mes: días trabajados × valor día. Devuelve bruto, retención y líquido.
+function ctaSueldoMes(anio, mesIdx){
+  let bruto=0, dias=0;
+  CTA_TRABAJADORES.forEach(t=>{
+    const desde = new Date(t.desde+'T00:00:00');
+    const ult = new Date(anio, mesIdx+1, 0).getDate();
+    for(let d=1; d<=ult; d++){
+      const f = new Date(anio, mesIdx, d);
+      if(f < desde) continue;
+      // inducción: desde el día de inicio cuenta cada día hábil hasta el sábado de esa semana
+      const induccion = (f - desde) < 4*86400000;
+      if(induccion || t.diasSemana.includes(f.getDay())){ bruto += t.valorDia; dias++; }
+    }
+  });
+  const pct = CTA_RETENCION[anio] != null ? CTA_RETENCION[anio] : 17;
+  const ret = Math.round(bruto*pct/100);
+  return { bruto, ret, liq: bruto-ret, dias, pct };
+}
 const CTA_PPM_DEFAULT = 0.25; // % sobre ingreso neto (Pro Pyme, primeros años). Confirmar con Marcela.
 function ctaCargar(){ try{ return JSON.parse(localStorage.getItem('muspel_cuentas')||'{}')||{}; }catch(e){ return {}; } }
 function ctaNum(id){ const el=document.getElementById(id); const v=el?Number(el.value):0; return isNaN(v)?0:v; }
@@ -1702,7 +1728,12 @@ function pintarCuentas(desdeInput){
   const ivaPagar = Math.max(0, ivaDeb - credito);
   const remanente = Math.max(0, credito - ivaDeb);
   const ppm = Math.round(neto * ppmTasa/100);
-  const impuestos = ivaPagar + ppm;
+  // Sueldos de trabajadores del mes en curso (lo que se paga este mes)
+  const hoyC = new Date();
+  const sueldoHoy = ctaSueldoMes(hoyC.getFullYear(), hoyC.getMonth());
+  const fijoSueldoManual = Math.max(0, Number((document.getElementById('cta-fijo-sueldos')||{}).value || ((guard.sueldos||{}).fijo) || 0)||0);
+  const retencion = fijoSueldoManual ? 0 : sueldoHoy.ret;
+  const impuestos = ivaPagar + ppm + retencion;
   const fila = (t,v,b,cls)=>'<tr style="'+(b?'font-weight:800;border-top:2px solid var(--borde);':'')+'"><td>'+t+'</td><td class="num plata '+(cls||'')+'">'+v+'</td></tr>';
   document.getElementById('cta-impuestos').innerHTML =
     fila('IVA débito (lo que cobraste)', mp(ivaDeb)) +
@@ -1710,16 +1741,19 @@ function pintarCuentas(desdeInput){
     fila('= IVA a pagar', mp(ivaPagar)) +
     (remanente ? fila('Remanente de IVA a favor (pasa al mes siguiente)', mp(remanente), false, 'verde-txt') : '') +
     fila('PPM ('+String(ppmTasa).replace('.',',')+'% del neto)', mp(ppm)) +
+    (retencion ? fila('Retención boletas de terceros ('+String(sueldoHoy.pct).replace('.',',')+'% de '+mp(sueldoHoy.bruto)+', sueldos de '+MESES_NOMBRES[hoyC.getMonth()]+')', mp(retencion)) : '') +
     fila('🧾 Total cuenta Impuestos (F29, se paga el día 20 del mes siguiente)', mp(impuestos), true);
   // 3. Reparto
   const resto = Math.max(0, totalEntra - impuestos);
   const val = (c,campo,def)=>{ const el=document.getElementById('cta-'+campo+'-'+c.id); if(el) return el.value; const g=guard[c.id]; return g && g[campo]!=null ? g[campo] : def; };
   const filas = CTA_CUENTAS.map(c=>({c, pct:Number(val(c,'pct',c.pct))||0, fijo:Math.max(0,Number(val(c,'fijo',c.fijo||''))||0), realTxt:val(c,'real','')}));
+  const fSu = filas.find(x=>x.c.id==='sueldos');
+  if(fSu && !fSu.fijo && !fSu.pct){ fSu.fijo = sueldoHoy.liq; fSu.autoSueldo = true; }
   const sumaFijos = filas.reduce((a,x)=>a+x.fijo,0);
   const paraPct = Math.max(0, resto - sumaFijos);
   const sumaPct = filas.filter(x=>!x.fijo).reduce((a,x)=>a+x.pct,0);
   filas.forEach(x=>{ x.deberia = x.fijo ? x.fijo : Math.round(paraPct * x.pct/100); });
-  const todas = [{c:{id:'impuestos',nombre:'🧾 Impuestos (IVA + PPM)'}, deberia:impuestos, auto:true, realTxt:(guard.impuestos&&guard.impuestos.real)||''}].concat(filas);
+  const todas = [{c:{id:'impuestos',nombre:'🧾 Impuestos (IVA + PPM + retención)'}, deberia:impuestos, auto:true, realTxt:(guard.impuestos&&guard.impuestos.real)||''}].concat(filas);
   let totDeb=0, totReal=0, totDebReal=0, hayReal=false;
   const inp = (id,v,ph,w)=>'<input id="'+id+'" type="number" value="'+(v==null?'':v)+'" placeholder="'+ph+'" oninput="ctaGuardar()" style="width:'+w+'px;border:1.5px solid var(--borde);border-radius:8px;padding:6px 8px;text-align:right;">';
   if(!tabla.querySelector('input')){
@@ -1727,7 +1761,7 @@ function pintarCuentas(desdeInput){
       const c=x.c;
       return '<tr><td style="font-weight:700;">'+c.nombre+'</td>'+
         '<td class="num">'+(x.auto?'<span style="font-size:0.75rem;color:var(--gris);">calculado</span>':inp('cta-pct-'+c.id,x.pct,'0',60))+'</td>'+
-        '<td class="num">'+(x.auto?'':inp('cta-fijo-'+c.id,x.fijo||'','—',110))+'</td>'+
+        '<td class="num">'+(x.auto?'':inp('cta-fijo-'+c.id,x.autoSueldo?'':(x.fijo||''),x.autoSueldo?'auto':'—',110))+'</td>'+
         '<td class="num plata" id="cta-deb-'+c.id+'"></td>'+
         '<td class="num">'+inp('cta-real-'+c.id,x.realTxt,'anota',120)+'</td>'+
         '<td class="num plata" id="cta-dif-'+c.id+'"></td></tr>';
@@ -1752,6 +1786,7 @@ function pintarCuentas(desdeInput){
   const avisos = [];
   if(!filas.every(x=>x.fijo) && Math.abs(sumaPct-100)>0.001) avisos.push('⚠️ Los % de las cuentas sin monto fijo suman <b>'+String(sumaPct).replace('.',',')+'%</b>. Tienen que sumar 100% para repartir todo.');
   if(sumaFijos > resto) avisos.push('⚠️ Los montos fijos ('+mp(sumaFijos)+') son más que lo que queda después de impuestos ('+mp(resto)+'). Ese mes no alcanza para todo.');
+  if(fSu && fSu.autoSueldo) avisos.push('👥 <b>Sueldos trabajadores</b> se calcula solo: en '+MESES_NOMBRES[hoyC.getMonth()]+' son '+sueldoHoy.dias+' días × '+mp(CTA_TRABAJADORES[0].valorDia)+' = <span class="plata">'+mp(sueldoHoy.bruto)+'</span> bruto. El líquido (<span class="plata">'+mp(sueldoHoy.liq)+'</span>) va a la cuenta Sueldos y la retención (<span class="plata">'+mp(sueldoHoy.ret)+'</span>) a Impuestos, para el F29. Si escribes un monto fijo en Sueldos, se usa ese.');
   document.getElementById('cta-aviso').innerHTML = avisos.map(a=>'<div class="banner-alerta" style="margin-bottom:8px;">'+a+'</div>').join('') +
     '<div class="panel-nota" style="margin:0;">Después de impuestos quedan <b class="plata">'+mp(resto)+'</b> para repartir'+(sumaFijos?' (montos fijos: <span class="plata">'+mp(sumaFijos)+'</span>; por %: <span class="plata">'+mp(paraPct)+'</span>)':'')+'. <b>Sobra</b> = puedes mover esa plata a otra cuenta que le falte. <b>Falta</b> = transfiere ese monto a esa cuenta.</div>';
   try{ ctaPlan(filas, credito, ppmTasa); }catch(e){ console.error('plan', e); }
@@ -1768,10 +1803,12 @@ function ctaPlan(filas, credito, ppmTasa){
   const id=k=>filas.find(x=>x.c.id===k);
   let acum=0, tot={neto:0,imp:0,op:0,su:0,ut:0,im:0,inv:0}, mesMeta='', flojos=[];
   const h=ord.map((n,i)=>{
-    const neto=Math.round(n*valor), iva=Math.round(neto*0.19), imp=Math.max(0,iva-credito)+Math.round(neto*ppmTasa/100);
+    const sm = ctaSueldoMes(2027, i), fsu = id('sueldos'), auto = fsu && fsu.autoSueldo;
+    const neto=Math.round(n*valor), iva=Math.round(neto*0.19), imp=Math.max(0,iva-credito)+Math.round(neto*ppmTasa/100)+(auto?sm.ret:0);
     const resto=Math.max(0,neto+iva-imp);
-    const fijos=filas.reduce((a,x)=>a+x.fijo,0), paraPct=Math.max(0,resto-fijos);
-    const monto=x=>{ if(!x) return 0; return x.fijo ? x.fijo : Math.round(paraPct*x.pct/100); };
+    const fijoDe = x => (x===fsu && auto) ? sm.liq : x.fijo;
+    const fijos=filas.reduce((a,x)=>a+fijoDe(x),0), paraPct=Math.max(0,resto-fijos);
+    const monto=x=>{ if(!x) return 0; const f=fijoDe(x); return f ? f : Math.round(paraPct*x.pct/100); };
     const op=monto(id('operacion')), su=monto(id('sueldos')), ut=monto(id('utilidades')), im=monto(id('imprevistos')), inv=monto(id('inversion'));
     const falta = Math.max(0, fijos-resto);
     if(falta>0 || paraPct===0) flojos.push(nombres[i]+(falta?' (faltan '+mp(falta)+')':''));
