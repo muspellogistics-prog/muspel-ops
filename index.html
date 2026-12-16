@@ -352,6 +352,7 @@
 <div class="content active" id="tab-resumen">
   <div class="alerta alerta-warn" id="banner-operacional" style="display:none;"></div>
   <div class="alerta alerta-info" id="alerta-dia"></div>
+  <div class="solo-comercial" id="accesos-apoyo" style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin:8px 0;"></div>
 
   <!-- Vista simple para Cristian: SOLO 4 números en órdenes, sin efectividad ni paquetes -->
   <div class="stats-grid solo-operativo">
@@ -2388,6 +2389,38 @@ function guardarAsignaciones(){
 }
 cargarAsignaciones();
 
+// 15-12-2026: LLAVE de acceso de los apoyos (Jaime, Gringo). Kathy (modo Comercial, pestaña Resumen) puede
+// desactivar o activar el link de cada apoyo sin tocar código. Se guarda como una "asignación" especial
+// (codigo __acceso_<id>, valor off/on) y viaja por Sheets igual que las rutas, así llega a todos los celulares.
+function accesoApoyoDesactivado(id){ var a = asignaciones['__acceso_'+id]; return !!(a && a.r==='off'); }
+function pintarAccesosApoyo(){
+  var d = document.getElementById('accesos-apoyo'); if(!d) return;
+  var h = '<div style="font-weight:800;font-size:.85rem;margin-bottom:6px;">🔑 Acceso de apoyos</div>';
+  REPARTIDORES_TODOS.forEach(function(r){
+    if(r.jefe || r.id.indexOf('apoyo')!==0) return;
+    var off = accesoApoyoDesactivado(r.id);
+    h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0;"><span>'+(off?'🔒':'✅')+' '+r.nombre+' <span style="color:#64748b;font-size:.75rem;">'+(off?'link desactivado':'link activo')+'</span></span>'
+      + '<button class="btn btn-sm '+(off?'btn-verde':'btn-outline')+'" onclick="cambiarAccesoApoyo(\''+r.id+'\','+(off?'false':'true')+')">'+(off?'Activar':'Desactivar')+'</button></div>';
+  });
+  d.innerHTML = h;
+}
+function cambiarAccesoApoyo(id, desactivar){
+  if(desactivar && !confirm('¿Desactivar el link de '+nombreRepartidor(id)+'? Dejará de ver la OPS en su celular.')) return;
+  asignarCodigos(['__acceso_'+id], desactivar?'off':'on');
+  pintarAccesosApoyo(); aplicarBloqueoApoyo();
+}
+function aplicarBloqueoApoyo(){
+  var ov = document.getElementById('overlay-bloqueo');
+  var bloq = usuarioActual.indexOf('apoyo')===0 && accesoApoyoDesactivado(usuarioActual);
+  if(bloq && !ov){
+    ov = document.createElement('div'); ov.id = 'overlay-bloqueo';
+    ov.style.cssText = 'position:fixed;inset:0;background:#0f172a;color:#fff;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:1.05rem;';
+    ov.innerHTML = '<div>🔒<br><br><b>Acceso desactivado</b><br><br>Este link ya no está habilitado.</div>';
+    document.body.appendChild(ov);
+  } else if(!bloq && ov){ ov.remove(); }
+}
+setTimeout(function(){ pintarAccesosApoyo(); aplicarBloqueoApoyo(); }, 400);
+
 function getRepartidorInfo(id){ return REPARTIDORES_TODOS.find(function(r){ return r.id===id; }) || null; }
 function nombreRepartidor(id){ var r = getRepartidorInfo(id); return r ? r.nombre : 'Sin asignar'; }
 function getRepartidor(p){ var a = p && asignaciones[p.codigo]; if(!(a && a.r)) return ''; var inf = getRepartidorInfo(a.r); return (inf && inf.activo===false) ? '' : a.r; } // asignado a alguien inactivo = sin asignar
@@ -2447,6 +2480,7 @@ function descargarAsignaciones(){
       }
     });
     if(cambio){ guardarAsignaciones(); renderPaquetes(); actualizarResumen(); }
+    pintarAccesosApoyo(); aplicarBloqueoApoyo();
   }).catch(function(){ /* sin internet: reintenta en el próximo ciclo */ });
 }
 setInterval(descargarAsignaciones, 10000);
