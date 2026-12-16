@@ -862,7 +862,7 @@ var SHEETS_URL = 'https://script.google.com/macros/s/AKfycbx6aAlb99tMoR2leEQep0V
 function aplicarRolesVisuales(){
   try{
     document.body.classList.toggle('ver-tl', localStorage.getItem('muspel_ver_tl')==='1');
-    document.body.classList.toggle('rol-apoyo', (localStorage.getItem('muspel_usuario')||'')==='apoyo');
+    document.body.classList.toggle('rol-apoyo', (localStorage.getItem('muspel_usuario')||'').indexOf('apoyo')===0);
   }catch(e){}
 }
 if(document.body) aplicarRolesVisuales(); else document.addEventListener('DOMContentLoaded', aplicarRolesVisuales);
@@ -2358,7 +2358,8 @@ function cambiarPerfil(){
 var REPARTIDORES_TODOS = [
   {id:'cristian', nombre:'OP. Cristian', jefe:true,  activo:true},    // Cristian
   {id:'op2',      nombre:'OP. Luchín',   jefe:false, activo:false},   // Luis "Luchín", primo de Cristian (Cyber)
-  {id:'apoyo',    nombre:'OP. Jaime',    jefe:false, activo:true}     // AGREGADO 25-11-2026: apoyo desde el viernes 27-11. Para cambiar el nombre, edita solo esta línea.
+  {id:'apoyo',    nombre:'OP. Jaime',    jefe:false, activo:true},    // AGREGADO 25-11-2026: apoyo desde el viernes 27-11. Para cambiar el nombre, edita solo esta línea.
+  {id:'apoyo2',   nombre:'OP. Gringo',   jefe:false, activo:true}     // AGREGADO 15-12-2026: Gringo como apoyo. Su celular se abre con ?op=apoyo2
 ];
 var REPARTIDORES = REPARTIDORES_TODOS.filter(function(r){ return r.activo!==false; });
 // Link para el celular del primo: agregar ?op=2 al final (ej. .../muspel-ops/?op=2).
@@ -2368,11 +2369,12 @@ var REPARTIDORES = REPARTIDORES_TODOS.filter(function(r){ return r.activo!==fals
     var m = /[?&]op=([^&]+)/.exec(location.search);
     if(m && m[1]==='2') localStorage.setItem('muspel_usuario','cristian'); // Luchín inactivo
     if(m && m[1]==='apoyo'){ localStorage.setItem('muspel_usuario','apoyo'); localStorage.setItem('muspel_perfil','operativo'); } // 25-11-2026: celular del apoyo
+    if(m && m[1]==='apoyo2'){ localStorage.setItem('muspel_usuario','apoyo2'); localStorage.setItem('muspel_perfil','operativo'); } // 15-12-2026: celular de Gringo
   }catch(e){}
 })();
 var usuarioActual = localStorage.getItem('muspel_usuario') || 'cristian';
 if(!REPARTIDORES.some(function(r){ return r.id===usuarioActual; })) usuarioActual = 'cristian';
-if(usuarioActual==='apoyo'){ perfilActual='operativo'; try{ localStorage.setItem('muspel_perfil','operativo'); }catch(e){} } // 25-11-2026: el apoyo siempre en Operativo
+if(usuarioActual==='apoyo' || usuarioActual==='apoyo2'){ perfilActual='operativo'; try{ localStorage.setItem('muspel_perfil','operativo'); }catch(e){} } // 25-11-2026: el apoyo siempre en Operativo
 aplicarRolesVisuales();
 var verTodasOperativo = false;       // solo aplica si el usuario es jefe
 var filtroRepartidorComercial = 'todos'; // 'todos' | id repartidor | 'sin'
