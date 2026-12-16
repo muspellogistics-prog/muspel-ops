@@ -4583,6 +4583,10 @@ function mostrarListaRutaOptimizada(){
     // Distinguir multibulto de misma calle
     if(esMultibulto){
       html += '<div style="font-size:0.7rem;color:var(--naranja);font-weight:600;margin-top:2px;">📦 Multibulto: '+total+' bultos, misma persona'+(entregadas>0?' · ✅'+entregadas+'/'+total:'')+'</div>';
+    } else if(total > 1){
+      // 16-12-2026: varias órdenes DISTINTAS (folios distintos) en una misma dirección, ej. Mall Portal Osorno.
+      // No son multibulto: cada una es su propia orden.
+      html += '<div style="font-size:0.7rem;color:var(--azul2);font-weight:600;margin-top:2px;">🧾 '+total+' órdenes distintas en esta dirección (no es multibulto)'+(entregadas>0?' · ✅'+entregadas+'/'+total:'')+'</div>';
     } else if(mismaCalle){
       html += '<div style="font-size:0.7rem;color:var(--azul2);font-weight:600;margin-top:2px;">📍 Hay más entregas en esta calle — ver siguiente(s)</div>';
     }
