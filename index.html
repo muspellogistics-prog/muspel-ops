@@ -3823,7 +3823,7 @@ function importarExcel(input){
         if(h==='TL'||h==='CLIENTE TL'||h==='CLIENTE PROPIO') idx.tl=i;
         if(h==='TALLA') idx.talla=i;
         if(h==='INTERCAMBIO') idx.intercambio=i;
-        if(h==='DESIGNACION'||h==='DESIGNACIÓN'||h==='DESIGNADO'||h==='REPARTIDOR') idx.designacion=i;
+        if(h==='DESIGNACION'||h==='DESIGNACIÓN'||h==='DESIGNADO'||h==='REPARTIDOR'||h==='MENSAJERO DESIGNADO'||h==='MENSAJERO ASIGNADO'||h==='MENSAJERO'||h==='REPARTIDOR DESIGNADO') idx.designacion=i; // 18-12-2026: también "Mensajero designado"
         // AGREGADO 02-10-2026: FAMILIA ("Recibido Virtual" = retiro de producto) y una
         // columna de observación donde Kathy anota "intercambio" o "retiro de producto".
         if(h==='FAMILIA') idx.familia=i;
@@ -3897,7 +3897,11 @@ function importarExcel(input){
         var t = String(v==null?'':v).trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
         if(!t) return '';
         if(t==='L' || t.indexOf('LUCHIN')===0 || t.indexOf('OPERATIVO 2')===0) return ''; // Luchín inactivo: se ignora
-        if(t==='C' || t==='OP' || t.indexOf('CRISTIAN')===0 || t.indexOf('OP. PRINCIPAL')===0 || t.indexOf('OP PRINCIPAL')===0) return 'cristian';
+        // 18-12-2026: Jaime y Gringo (apoyos), con o sin el prefijo "OP."
+        var t2 = t.replace(/^OP\.?\s+/,'');
+        if(t2.indexOf('JAIME')===0) return 'apoyo';
+        if(t2.indexOf('GRINGO')===0) return 'apoyo2';
+        if(t==='C' || t==='OP' || t2.indexOf('CRISTIAN')===0 || t.indexOf('CRISTIAN')===0 || t.indexOf('OP. PRINCIPAL')===0 || t.indexOf('OP PRINCIPAL')===0) return 'cristian';
         return '';
       }
       function anotarDesignacion(codigo,row){
