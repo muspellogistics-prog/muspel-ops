@@ -1857,8 +1857,8 @@ function ctaCalendario(todas, impuestos, ivaPagar, ppm, retencion, sueldoHoy, de
       '<span style="color:var(--gris);">Primero Impuestos y Sueldos, porque esa plata no es de Muspel. El arriendo ('+mp(descArr)+') no se transfiere: ALAS ya lo descontó.</span>') +
     paso(2,'Día 5 de cada mes (enero a octubre 2027)',
       'Desde Operación: cuota al tío de Cristian, '+mp(200000)+'. Son 10 cuotas hasta completar los $2.000.000.') +
-    paso(3,'Cada viernes',
-      'Desde Sueldos: pago al apoyo por su semana (3 días × '+mp(t.valorDia)+' = '+mp(semBruto)+' bruto, '+mp(semBruto-semRet)+' líquido). Haz la boleta de terceros. La retención ('+mp(semRet)+') queda guardada en Impuestos.') +
+    paso(3,'Cuando el apoyo termine su servicio',
+      'Se le paga por prestación de servicios: al finalizar su servicio entrega la boleta y ahí se le paga, desde la cuenta Sueldos ('+mp(sueldoHoy.bruto)+' bruto en '+MESES_NOMBRES[new Date().getMonth()]+' si trabaja los días acordados, '+mp(sueldoHoy.liq)+' líquido). La retención ('+mp(sueldoHoy.ret)+') queda guardada en Impuestos.') +
     paso(4,'Día 20 de cada mes',
       'Desde Impuestos: pagar el F29 del mes anterior. Este mes son '+mp(impuestos)+' (IVA '+mp(ivaPagar)+' + PPM '+mp(ppm)+(retencion?' + retención '+mp(retencion):'')+'). Antes, revisa en el SII que el IVA crédito calce con el que anotaste arriba.') +
     paso(5,'Último día de cada mes',
