@@ -1707,7 +1707,7 @@ function ctaSueldoMes(anio, mesIdx){
   return { bruto, ret, liq: bruto-ret, dias, pct };
 }
 const CTA_DESCUENTO_ARRIENDO = 700000; // ALAS descuenta el arriendo de la camioneta de su pago (sep 693.603, oct 696.706).
-const CTA_PPM_DEFAULT = 0.25; // % sobre ingreso neto (Pro Pyme, primeros años). Confirmar con Marcela.
+const CTA_PPM_DEFAULT = 0.76; // % sobre ingreso neto. Tasa real del F29 de noviembre 2026 (línea 52: 0,76%). Antes 0,25.
 function ctaCargar(){ try{ return JSON.parse(localStorage.getItem('muspel_cuentas')||'{}')||{}; }catch(e){ return {}; } }
 function ctaNum(id){ const el=document.getElementById(id); const v=el?Number(el.value):0; return isNaN(v)?0:v; }
 function ctaOjo(){ const t=document.getElementById('tab-cuentas'); const o=!t.classList.contains('plata-oculta'); t.classList.toggle('plata-oculta',o); document.getElementById('ojo-cuentas').textContent=o?'👁 Ver montos':'🙈 Ocultar montos'; }
