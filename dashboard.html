@@ -159,6 +159,7 @@
     <div class="panel" id="panel-apartar" style="border-left:4px solid var(--verde);">
       <div class="titulo-seccion" style="margin-top:0;">🧾 Para apartar cada mes (IVA, impuesto de boletas y sueldos)</div>
       <div class="panel-nota" id="apartar-simple"></div>
+      <div class="grid" id="cta-cards-fin"></div>
       <div class="grid" id="apartar-cards"></div>
       <div style="overflow-x:auto;"><table style="min-width:640px;"><thead><tr><th>Mes</th><th class="num">IVA a reservar</th><th class="num">Impuesto de boletas</th><th class="num">Sueldos (líquido)</th><th class="num">Total a apartar</th></tr></thead><tbody id="apartar-tabla"></tbody></table></div>
       <div class="panel-nota" style="margin-top:8px;">IVA a reservar = IVA cobrado menos el IVA de tus compras (el IVA crédito se cambia en la pestaña 🏦 Cuentas). Impuesto de boletas = retención de las boletas de terceros; va al F29 junto con el IVA (día 20 del mes siguiente). Sueldos = lo que se le paga líquido al apoyo. El PPM está aparte, en la pestaña Cuentas.</div>
@@ -229,6 +230,11 @@
   <!-- CUENTAS: SALDOS POR CUENTA (AGREGADO 12-12-2026) -->
   <div class="seccion plata-oculta" id="tab-cuentas">
     <div class="fila-banner-ojo"><div class="banner-info">🏦 <b>Cuánto debería haber en cada cuenta del banco.</b> Toma el ingreso del mes que elijas (liquidación de ALAS si ya llegó; si no, el estimado de Cierres), primero aparta los impuestos (IVA y PPM) y el resto lo reparte con tus porcentajes. Abajo anotas el saldo real de cada cuenta y te dice cuánto falta o sobra.</div><button id="ojo-cuentas" onclick="ctaOjo()" style="white-space:nowrap;border:1px solid #cbd5e1;background:#f1f5f9;color:#1e3a5f;border-radius:12px;padding:6px 14px;font-size:0.85rem;font-weight:700;cursor:pointer;">👁 Ver montos</button></div>
+    <div class="panel" style="border-left:4px solid var(--azul);">
+      <div class="titulo-seccion" style="margin-top:0;">💳 Cuánto va a cada cuenta (mes elegido abajo)</div>
+      <div class="grid" id="cta-cards-cuentas"></div>
+      <div class="panel-nota" id="cta-cards-nota" style="margin-top:8px;"></div>
+    </div>
     <div class="panel">
       <div class="titulo-seccion" style="margin-top:0;">1️⃣ Plata que entra</div>
       <div class="input-row"><label for="cta-mes">Mes de servicio a repartir</label><select id="cta-mes" onchange="ctaGuardar()" style="border:1.5px solid var(--borde);border-radius:8px;padding:7px 10px;font-size:0.88rem;"></select></div>
@@ -1838,6 +1844,23 @@ function pintarCuentas(desdeInput){
   if(fSu && fSu.autoSueldo) avisos.push('👥 <b>Sueldos trabajadores</b> se calcula solo: en '+MESES_NOMBRES[hoyC.getMonth()]+' son '+sueldoHoy.dias+' días × '+mp(CTA_TRABAJADORES[0].valorDia)+' = <span class="plata">'+mp(sueldoHoy.bruto)+'</span> bruto. El líquido (<span class="plata">'+mp(sueldoHoy.liq)+'</span>) va a la cuenta Sueldos y la retención (<span class="plata">'+mp(sueldoHoy.ret)+'</span>) a Impuestos, para el F29. Si escribes un monto fijo en Sueldos, se usa ese.');
   document.getElementById('cta-aviso').innerHTML = avisos.map(a=>'<div class="banner-alerta" style="margin-bottom:8px;">'+a+'</div>').join('') +
     '<div class="panel-nota" style="margin:0;">Después de impuestos quedan <b class="plata">'+mp(resto)+'</b> para repartir'+(sumaFijos?' (montos fijos: <span class="plata">'+mp(sumaFijos)+'</span>; por %: <span class="plata">'+mp(paraPct)+'</span>)':'')+'. <b>Sobra</b> = puedes mover esa plata a otra cuenta que le falte. <b>Falta</b> = transfiere ese monto a esa cuenta.</div>';
+  // Tarjetas por cuenta (AGREGADO 19-12-2026): Principal, Impuestos, Sueldos, Operación y Utilidades
+  try{
+    const dbx=k=>{ const x=todas.find(y=>y.c.id===k); return x?x.deberia:0; };
+    const principal=Math.max(0,totalEntra-descArr);
+    const cImp=dbx('impuestos'), cSue=dbx('sueldos'), cOpe=dbx('operacion');
+    const cUti=Math.max(0, principal-cImp-cSue-cOpe);
+    const tj=(l,v,s,cl)=>'<div class="card"><div class="card-label">'+l+'</div><div class="card-value '+(cl||'')+'">'+v+'</div>'+(s?'<div class="card-sub">'+s+'</div>':'')+'</div>';
+    const html=tj('🏦 Cuenta principal (llega todo)',mp(principal),'liquidación de '+mes+', ya sin el arriendo que descuenta ALAS','verde')+
+      tj('🧾 Reserva de impuestos',mp(cImp),'IVA + PPM'+(retencion?' + retención de boletas':''),'rojo')+
+      tj('👥 Sueldos',mp(cSue),'líquido del apoyo','')+
+      tj('🚐 Operación',mp(cOpe),'arriendo, bodega, petróleo, servicios y cuota','')+
+      tj('💰 Utilidades (lo que queda)',mp(cUti),'después de impuestos, sueldos y operación','verde');
+    const ec=document.getElementById('cta-cards-cuentas'); if(ec) ec.innerHTML=html;
+    const ef=document.getElementById('cta-cards-fin'); if(ef) ef.innerHTML=html;
+    const en=document.getElementById('cta-cards-nota');
+    if(en) en.innerHTML='📌 <b>En simple:</b> cuando llegue el pago, pasa de la cuenta principal <b class="plata">'+mp(cImp)+'</b> a impuestos, <b class="plata">'+mp(cSue)+'</b> a sueldos y <b class="plata">'+mp(cOpe)+'</b> a operación. Lo que queda, <b class="plata">'+mp(cUti)+'</b>, es la utilidad; de ahí se aparta Imprevistos <b class="plata">'+mp(dbx('imprevistos'))+'</b> e Inversión <b class="plata">'+mp(dbx('inversion'))+'</b>, y para los socios quedan <b class="plata">'+mp(dbx('utilidades'))+'</b>.';
+  }catch(e){ console.error('cards cuentas', e); }
   try{ ctaPlan(filas, credito, ppmTasa); }catch(e){ console.error('plan', e); }
   try{ ctaCalendario(todas, impuestos, ivaPagar, ppm, retencion, sueldoHoy, descArr, Math.max(0,totalEntra-descArr), mes); }catch(e){ console.error('calendario', e); }
   document.getElementById('cta-fecha-real').textContent = d.fechaReal ? 'Saldos reales anotados el '+d.fechaReal+'.' : 'Anota el saldo real de cada cuenta (lo que ves en el banco hoy) para comparar.';
