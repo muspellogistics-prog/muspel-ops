@@ -1686,7 +1686,9 @@ const CTA_CUENTAS = [
   {id:'inversion',   nombre:'🚀 Inversión (camioneta propia)', pct:80}
 ];
 const CTA_CREDITO_DEFAULT = 190000; // IVA crédito estimado al mes (petróleo, arriendo camioneta, servicios). Cambiar por el del F29.
-const CTA_META_CAMIONETA = 7700000;
+const CTA_META_CAMIONETA = 0; // 20-12-2026: la camioneta propia ya se compró (7.490.000 pesos), ya no hay meta pendiente
+const CTA_SALDO_REAL = { monto: 280404, fecha: '20-12-2026' }; // saldo de la cuenta de la empresa después de pagar el F29 de noviembre
+const CTA_ULTIMO_PAGADO = 'octubre 2026'; // última liquidación de ALAS que ya se pagó y ya se usó
 // Trabajadores (14-12-2026): apoyo por boleta de prestación de servicios de terceros,
 // 27.230 bruto por día, martes, miércoles y jueves, desde el 09-12-2026.
 // Costo Muspel = bruto. Retención 15,25% (2026) / 16% (2027, confirmar con Marcela).
@@ -1752,7 +1754,7 @@ function pintarCuentas(desdeInput){
   const sel = document.getElementById('cta-mes');
   const meses = ctaMesesDisponibles();
   const liqs = Object.keys(LIQUIDACIONES_ALAS).sort((a,b)=>ordenMes(b)-ordenMes(a));
-  let mes = (sel.value && meses.includes(sel.value)) ? sel.value : (d.mes && meses.includes(d.mes) ? d.mes : (liqs[0]||meses[0]));
+  let mes = (sel.value && meses.includes(sel.value)) ? sel.value : ((d.mes && meses.includes(d.mes) && ordenMes(d.mes) > ordenMes(CTA_ULTIMO_PAGADO)) ? d.mes : (meses.filter(m=>ordenMes(m)>ordenMes(CTA_ULTIMO_PAGADO)).sort((a,b)=>ordenMes(a)-ordenMes(b))[0] || liqs[0] || meses[0]));
   if(!desdeInput && document.activeElement!==sel){
     sel.innerHTML = meses.map(m=>'<option value="'+m+'"'+(m===mes?' selected':'')+' style="text-transform:capitalize;">'+m+(LIQUIDACIONES_ALAS[m]?' ✔ liquidación ALAS':' (estimado)')+'</option>').join('');
     const set=(id,v)=>{ const el=document.getElementById(id); if(el && document.activeElement!==el) el.value=v; };
@@ -1854,7 +1856,8 @@ function pintarCuentas(desdeInput){
     const cImp=dbx('impuestos'), cSue=dbx('sueldos'), cOpe=dbx('operacion');
     const cUti=dbx('utilidades'), cRes=Math.max(0, principal-cImp-cSue-cOpe-cUti);
     const tj=(l,v,s,cl)=>'<div class="card"><div class="card-label">'+l+'</div><div class="card-value '+(cl||'')+'">'+v+'</div>'+(s?'<div class="card-sub">'+s+'</div>':'')+'</div>';
-    const html=tj('🏦 Cuenta principal (llega todo)',mp(principal),'liquidación de '+mes+', ya sin el arriendo que descuenta ALAS','verde')+
+    const html=tj('💼 Saldo real hoy',mp(CTA_SALDO_REAL.monto),'al '+CTA_SALDO_REAL.fecha+', ya pagado el F29 de noviembre','')+
+      tj('🏦 Cuenta principal (llega todo)',mp(principal),'próximo pago: liquidación de '+mes+(liq?'':' (estimada)')+', ya sin el arriendo que descuenta ALAS','verde')+
       tj('🧾 Reserva de impuestos',mp(cImp),'IVA + PPM'+(retencion?' + retención de boletas':''),'rojo')+
       tj('👥 Sueldos',mp(cSue),'líquido del apoyo','')+
       tj('🚐 Operación',mp(cOpe),'arriendo, bodega, petróleo, servicios y cuota','')+
@@ -1863,7 +1866,7 @@ function pintarCuentas(desdeInput){
     const ec=document.getElementById('cta-cards-cuentas'); if(ec) ec.innerHTML=html;
     const ef=document.getElementById('cta-cards-fin'); if(ef) ef.innerHTML=html;
     const en=document.getElementById('cta-cards-nota');
-    if(en) en.innerHTML='📌 <b>En simple:</b> cuando llegue el pago, pasa de la cuenta principal <b class="plata">'+mp(cImp)+'</b> a impuestos, <b class="plata">'+mp(cSue)+'</b> a sueldos y <b class="plata">'+mp(cUti)+'</b> a utilidades (se aparta primero, para que no se gaste). Con <b class="plata">'+mp(cOpe)+'</b> se paga la operación, y lo que sobra, <b class="plata">'+mp(cRes)+'</b>, se reparte en Imprevistos <b class="plata">'+mp(dbx('imprevistos'))+'</b> e Inversión <b class="plata">'+mp(dbx('inversion'))+'</b>.';
+    if(en) en.innerHTML='📌 <b>En simple:</b> cuando llegue el pago, pasa de la cuenta principal <b class="plata">'+mp(cImp)+'</b> a impuestos, <b class="plata">'+mp(cSue)+'</b> a sueldos y <b class="plata">'+mp(cUti)+'</b> a utilidades (se aparta primero, para que no se gaste). Con <b class="plata">'+mp(cOpe)+'</b> se paga la operación, y lo que sobra, <b class="plata">'+mp(cRes)+'</b>, se reparte en Imprevistos <b class="plata">'+mp(dbx('imprevistos'))+'</b> e Inversión <b class="plata">'+mp(dbx('inversion'))+'</b>.'+' Hoy hay <b class="plata">'+mp(CTA_SALDO_REAL.monto)+'</b> en la cuenta; los sueldos de '+MESES_NOMBRES[new Date().getMonth()]+' (<span class="plata">'+mp(sueldoHoy.liq)+'</span>) '+(CTA_SALDO_REAL.monto>=sueldoHoy.liq?'alcanzan con ese saldo.':'no alcanzan con ese saldo: faltan <b class="plata">'+mp(sueldoHoy.liq-CTA_SALDO_REAL.monto)+'</b>.');
   }catch(e){ console.error('cards cuentas', e); }
   try{ ctaPlan(filas, credito, ppmTasa); }catch(e){ console.error('plan', e); }
   try{ ctaCalendario(todas, impuestos, ivaPagar, ppm, retencion, sueldoHoy, descArr, Math.max(0,totalEntra-descArr), mes); }catch(e){ console.error('calendario', e); }
