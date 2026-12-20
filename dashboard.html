@@ -1689,6 +1689,13 @@ const CTA_CREDITO_DEFAULT = 190000; // IVA crédito estimado al mes (petróleo, 
 const CTA_META_CAMIONETA = 0; // 20-12-2026: la camioneta propia ya se compró (7.490.000 pesos), ya no hay meta pendiente
 const CTA_SALDO_REAL = { monto: 280404, fecha: '20-12-2026' }; // saldo de la cuenta de la empresa después de pagar el F29 de noviembre
 const CTA_ULTIMO_PAGADO = 'octubre 2026'; // última liquidación de ALAS que ya se pagó y ya se usó
+// Pagos comprometidos hasta que llegue el próximo pago de ALAS (fin de diciembre 2026). 'antes' = vence antes del pago de ALAS.
+const CTA_COMPROMISOS = [
+  { n:'Jaime (boleta)', m:600000, f:'23-12', antes:true },
+  { n:'Petróleo camioneta (4 cargas)', m:200000, f:'hasta el 29-12', antes:true },
+  { n:'Tere (boleta)', m:400000, f:'con el pago de ALAS', antes:false },
+  { n:'Gringo (7 días)', m:161542, f:'31-12', antes:false }
+];
 // Trabajadores (14-12-2026): apoyo por boleta de prestación de servicios de terceros,
 // 27.230 bruto por día, martes, miércoles y jueves, desde el 09-12-2026.
 // Costo Muspel = bruto. Retención 15,25% (2026) / 16% (2027, confirmar con Marcela).
@@ -1856,7 +1863,10 @@ function pintarCuentas(desdeInput){
     const cImp=dbx('impuestos'), cSue=dbx('sueldos'), cOpe=dbx('operacion');
     const cUti=dbx('utilidades'), cRes=Math.max(0, principal-cImp-cSue-cOpe-cUti);
     const tj=(l,v,s,cl)=>'<div class="card"><div class="card-label">'+l+'</div><div class="card-value '+(cl||'')+'">'+v+'</div>'+(s?'<div class="card-sub">'+s+'</div>':'')+'</div>';
+    const totComp=CTA_COMPROMISOS.reduce((a,c)=>a+c.m,0), antesComp=CTA_COMPROMISOS.filter(c=>c.antes).reduce((a,c)=>a+c.m,0), aporteSocio=Math.max(0,antesComp-CTA_SALDO_REAL.monto);
     const html=tj('💼 Saldo real hoy',mp(CTA_SALDO_REAL.monto),'al '+CTA_SALDO_REAL.fecha+', ya pagado el F29 de noviembre','')+
+      tj('📌 Pagos hasta el próximo pago de ALAS',mp(totComp),CTA_COMPROMISOS.map(c=>c.n+' '+mp(c.m)+' ('+c.f+')').join(' · '),'rojo')+
+      tj('🤝 Aporte de socio necesario',mp(aporteSocio),'para lo que vence antes del pago de ALAS (Jaime y petróleo); se devuelve cuando llegue el pago','')+
       tj('🏦 Cuenta principal (llega todo)',mp(principal),'próximo pago: liquidación de '+mes+(liq?'':' (estimada)')+', ya sin el arriendo que descuenta ALAS','verde')+
       tj('🧾 Reserva de impuestos',mp(cImp),'IVA + PPM'+(retencion?' + retención de boletas':''),'rojo')+
       tj('👥 Sueldos',mp(cSue),'líquido del apoyo','')+
