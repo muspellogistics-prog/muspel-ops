@@ -250,7 +250,7 @@
     </div>
     <div class="panel">
       <div class="titulo-seccion" style="margin-top:0;">3️⃣ Reparto del resto entre las cuentas</div>
-      <div class="panel-nota">Si una cuenta tiene <b>monto fijo</b> (ej. sueldos $800.000), se aparta ese monto primero. Lo que queda se reparte con los <b>%</b>. Los % de las cuentas sin monto fijo deben sumar 100%. 💰 <b>Utilidades se aparta primero</b>: es el % que pongas aquí sobre lo que llega al banco después de impuestos y sueldos; Imprevistos e Inversión se reparten lo que sobra después de operación. Todo se guarda en este navegador.</div>
+      <div class="panel-nota">Si una cuenta tiene <b>monto fijo</b> (ej. sueldos $800.000), se aparta ese monto primero. Lo que queda se reparte con los <b>%</b>. Los % de las cuentas sin monto fijo deben sumar 100%. 💰 <b>Utilidades se aparta primero</b>: es el % que pongas aquí sobre el ingreso neto del mes, antes de sacar nada; después van impuestos, sueldos y operación, y Imprevistos e Inversión se reparten lo que sobra. Todo se guarda en este navegador.</div>
       <div style="overflow-x:auto;"><table style="min-width:620px;"><thead><tr><th>Cuenta</th><th class="num">%</th><th class="num">o monto fijo $</th><th class="num">Debería tener</th><th class="num">Saldo real hoy</th><th class="num">Diferencia</th></tr></thead><tbody id="cta-tabla"></tbody></table></div>
       <div id="cta-aviso" style="margin-top:10px;"></div>
       <div class="panel-nota" id="cta-fecha-real" style="margin-top:8px;"></div>
@@ -1812,15 +1812,15 @@ function pintarCuentas(desdeInput){
   const filas = CTA_CUENTAS.map(c=>({c, pct:Number(val(c,'pct',c.pct))||0, fijo:Math.max(0,Number(val(c,'fijo',c.fijo||''))||0), realTxt:val(c,'real','')}));
   const fSu = filas.find(x=>x.c.id==='sueldos');
   if(fSu && !fSu.fijo && !fSu.pct){ fSu.fijo = sueldoHoy.liq; fSu.autoSueldo = true; }
-  // 19-12-2026: la utilidad se aparta PRIMERO (Profit First): % de lo que llega al banco después de impuestos y sueldos
+  // 21-12-2026: la utilidad se aparta PRIMERO de todo: % del ingreso neto (sin IVA) del mes, antes de impuestos, sueldos y operación
   const fUt = filas.find(x=>x.c.id==='utilidades');
-  if(fUt && !fUt.fijo && fUt.pct){ fUt.fijo = Math.round(Math.max(0, totalEntra - Math.max(0,ctaNum('cta-desc')) - impuestos - (fSu?fSu.fijo:0)) * fUt.pct/100); fUt.autoUtil = true; }
+  if(fUt && !fUt.fijo && fUt.pct){ fUt.fijo = Math.round(Math.max(0, neto) * fUt.pct/100); fUt.autoUtil = true; }
   const sumaFijos = filas.reduce((a,x)=>a+x.fijo,0);
   const paraPct = Math.max(0, resto - sumaFijos);
   const sumaPct = filas.filter(x=>!x.fijo).reduce((a,x)=>a+x.pct,0);
   const descArr = Math.max(0, ctaNum('cta-desc'));
   filas.forEach(x=>{ x.deberia = x.fijo ? x.fijo : Math.round(paraPct * x.pct/((fUt&&fUt.autoUtil&&sumaPct>0)?sumaPct:100)); if(x.c.id==='operacion'){ x.presupuesto = x.deberia; x.deberia = Math.max(0, x.deberia - descArr); } });
-  const todas = [{c:{id:'impuestos',nombre:'🧾 Impuestos (IVA + PPM + retención)'}, deberia:impuestos, auto:true, realTxt:(guard.impuestos&&guard.impuestos.real)||''}].concat(filas);
+  const todas = [{c:{id:'impuestos',nombre:'🧾 Impuestos (IVA + PPM + retención)'}, deberia:impuestos, auto:true, realTxt:(guard.impuestos&&guard.impuestos.real)||''}].concat(filas).sort((a,b)=>(b.c.id==='utilidades')-(a.c.id==='utilidades'));
   let totDeb=0, totReal=0, totDebReal=0, hayReal=false;
   const inp = (id,v,ph,w)=>'<input id="'+id+'" type="number" value="'+(v==null?'':v)+'" placeholder="'+ph+'" oninput="ctaGuardar()" style="width:'+w+'px;border:1.5px solid var(--borde);border-radius:8px;padding:6px 8px;text-align:right;">';
   if(!tabla.querySelector('input')){
@@ -1834,7 +1834,7 @@ function pintarCuentas(desdeInput){
         '<td class="num plata" id="cta-dif-'+c.id+'"></td></tr>';
     }).join('') + '<tr><td>Total</td><td class="num" id="cta-tot-pct"></td><td></td><td class="num plata" id="cta-tot-deb"></td><td class="num plata" id="cta-tot-real"></td><td class="num plata" id="cta-tot-dif"></td></tr>';
   }
-  filas.forEach(x=>{ const el=document.getElementById('cta-pct-'+x.c.id); if(el){ el.style.opacity = (x.fijo&&!x.autoUtil) ? '0.35' : '1'; el.title = (x.fijo&&!x.autoUtil) ? 'Esta cuenta usa monto fijo' : (x.autoUtil ? '% sobre lo que queda después de impuestos y sueldos' : ''); } });
+  filas.forEach(x=>{ const el=document.getElementById('cta-pct-'+x.c.id); if(el){ el.style.opacity = (x.fijo&&!x.autoUtil) ? '0.35' : '1'; el.title = (x.fijo&&!x.autoUtil) ? 'Esta cuenta usa monto fijo' : (x.autoUtil ? '% del ingreso neto, se aparta primero de todo' : ''); } });
   todas.forEach(x=>{
     const id=x.c.id;
     const r=document.getElementById('cta-real-'+id); const realTxt = r ? r.value : x.realTxt;
@@ -1868,15 +1868,15 @@ function pintarCuentas(desdeInput){
       tj('📌 Pagos hasta el próximo pago de ALAS',mp(totComp),CTA_COMPROMISOS.map(c=>c.n+' '+mp(c.m)+' ('+c.f+')').join(' · '),'rojo')+
       tj('🤝 Aporte de socio necesario',mp(aporteSocio),'para lo que vence antes del pago de ALAS (Jaime y petróleo); se devuelve cuando llegue el pago','')+
       tj('🏦 Cuenta principal (llega todo)',mp(principal),'próximo pago: liquidación de '+mes+(liq?'':' (estimada)')+', ya sin el arriendo que descuenta ALAS','verde')+
+      tj('💰 Utilidades (se aparta primero)',mp(cUti),String(fUt?fUt.pct:0).replace('.',',')+'% del ingreso neto (sin IVA), se aparta primero de todo','verde')+
       tj('🧾 Reserva de impuestos',mp(cImp),'IVA + PPM'+(retencion?' + retención de boletas':''),'rojo')+
       tj('👥 Sueldos',mp(cSue),'líquido del apoyo','')+
       tj('🚐 Operación',mp(cOpe),'arriendo, bodega, petróleo, servicios y cuota','')+
-      tj('💰 Utilidades (se aparta primero)',mp(cUti),String(fUt?fUt.pct:0).replace('.',',')+'% de lo que queda después de impuestos y sueldos','verde')+
       tj('🛟🚀 Imprevistos e inversión',mp(cRes),'lo que sobra después de operación','');
     const ec=document.getElementById('cta-cards-cuentas'); if(ec) ec.innerHTML=html;
     const ef=document.getElementById('cta-cards-fin'); if(ef) ef.innerHTML=html;
     const en=document.getElementById('cta-cards-nota');
-    if(en) en.innerHTML='📌 <b>En simple:</b> cuando llegue el pago, pasa de la cuenta principal <b class="plata">'+mp(cImp)+'</b> a impuestos, <b class="plata">'+mp(cSue)+'</b> a sueldos y <b class="plata">'+mp(cUti)+'</b> a utilidades (se aparta primero, para que no se gaste). Con <b class="plata">'+mp(cOpe)+'</b> se paga la operación, y lo que sobra, <b class="plata">'+mp(cRes)+'</b>, se reparte en Imprevistos <b class="plata">'+mp(dbx('imprevistos'))+'</b> e Inversión <b class="plata">'+mp(dbx('inversion'))+'</b>.'+' Hoy hay <b class="plata">'+mp(CTA_SALDO_REAL.monto)+'</b> en la cuenta; los sueldos de '+MESES_NOMBRES[new Date().getMonth()]+' (<span class="plata">'+mp(sueldoHoy.liq)+'</span>) '+(CTA_SALDO_REAL.monto>=sueldoHoy.liq?'alcanzan con ese saldo.':'no alcanzan con ese saldo: faltan <b class="plata">'+mp(sueldoHoy.liq-CTA_SALDO_REAL.monto)+'</b>.');
+    if(en) en.innerHTML='📌 <b>En simple:</b> cuando llegue el pago, <b>lo primero</b> es apartar la utilidad: <b class="plata">'+mp(cUti)+'</b>. Después pasa de la cuenta principal <b class="plata">'+mp(cImp)+'</b> a impuestos, <b class="plata">'+mp(cSue)+'</b> a sueldos y <b class="plata">'+mp(cOpe)+'</b> a operación. Lo que sobra, <b class="plata">'+mp(cRes)+'</b>, se reparte en Imprevistos <b class="plata">'+mp(dbx('imprevistos'))+'</b> e Inversión <b class="plata">'+mp(dbx('inversion'))+'</b>.'+' Hoy hay <b class="plata">'+mp(CTA_SALDO_REAL.monto)+'</b> en la cuenta; los sueldos de '+MESES_NOMBRES[new Date().getMonth()]+' (<span class="plata">'+mp(sueldoHoy.liq)+'</span>) '+(CTA_SALDO_REAL.monto>=sueldoHoy.liq?'alcanzan con ese saldo.':'no alcanzan con ese saldo: faltan <b class="plata">'+mp(sueldoHoy.liq-CTA_SALDO_REAL.monto)+'</b>.');
   }catch(e){ console.error('cards cuentas', e); }
   try{ ctaPlan(filas, credito, ppmTasa); }catch(e){ console.error('plan', e); }
   try{ ctaCalendario(todas, impuestos, ivaPagar, ppm, retencion, sueldoHoy, descArr, Math.max(0,totalEntra-descArr), mes); }catch(e){ console.error('calendario', e); }
@@ -1893,8 +1893,8 @@ function ctaCalendario(todas, impuestos, ivaPagar, ppm, retencion, sueldoHoy, de
   el.innerHTML =
     paso(1,'El día que llega el pago de ALAS (fin de mes)',
       'Llegan '+mp(llega)+' (liquidación de <span style="text-transform:capitalize;">'+mes+'</span>, ya sin el arriendo de la camioneta). <b>Ese mismo día</b> repártelos así:<br>'+
-      '🧾 Impuestos '+mp(deb('impuestos'))+' · 👥 Sueldos '+mp(deb('sueldos'))+' · 🚐 Operación '+mp(deb('operacion'))+' · 🛟 Imprevistos '+mp(deb('imprevistos'))+' · 🚀 Inversión '+mp(deb('inversion'))+' · 💰 Utilidades '+mp(deb('utilidades'))+'.<br>'+
-      '<span style="color:var(--gris);">Primero Impuestos y Sueldos, porque esa plata no es de Muspel. El arriendo ('+mp(descArr)+') no se transfiere: ALAS ya lo descontó.</span>') +
+      '💰 Utilidades '+mp(deb('utilidades'))+' · 🧾 Impuestos '+mp(deb('impuestos'))+' · 👥 Sueldos '+mp(deb('sueldos'))+' · 🚐 Operación '+mp(deb('operacion'))+' · 🛟 Imprevistos '+mp(deb('imprevistos'))+' · 🚀 Inversión '+mp(deb('inversion'))+'.<br>'+
+      '<span style="color:var(--gris);">Primero Utilidades (se aparta antes que cualquier otra cosa) y después Impuestos y Sueldos, porque esa plata no es de Muspel. El arriendo ('+mp(descArr)+') no se transfiere: ALAS ya lo descontó.</span>') +
     paso(2,'Día 5 de cada mes (enero a octubre 2027)',
       'Desde Operación: cuota al tío de Cristian, '+mp(200000)+'. Son 10 cuotas hasta completar los $2.000.000.') +
     paso(3,'Cuando el apoyo termine su servicio',
@@ -1921,7 +1921,7 @@ function ctaPlan(filas, credito, ppmTasa){
     const neto=Math.round(n*valor), iva=Math.round(neto*0.19), imp=Math.max(0,iva-credito)+Math.round(neto*ppmTasa/100)+(auto?sm.ret:0);
     const resto=Math.max(0,neto+iva-imp);
     const fUtP = id('utilidades'), sueLiqP = (fsu && auto) ? sm.liq : (fsu ? fsu.fijo : 0);
-    const utilP = (fUtP && fUtP.autoUtil) ? Math.round(Math.max(0, resto - Math.max(0,ctaNum('cta-desc')) - sueLiqP) * fUtP.pct/100) : 0;
+    const utilP = (fUtP && fUtP.autoUtil) ? Math.round(neto * fUtP.pct/100) : 0;
     const fijoDe = x => (x===fsu && auto) ? sm.liq : ((fUtP && x===fUtP && fUtP.autoUtil) ? utilP : x.fijo);
     const fijos=filas.reduce((a,x)=>a+fijoDe(x),0), paraPct=Math.max(0,resto-fijos);
     const spP = filas.filter(x=>!fijoDe(x)).reduce((a,x)=>a+x.pct,0) || 100;
