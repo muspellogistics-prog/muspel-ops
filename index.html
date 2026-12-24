@@ -2033,7 +2033,7 @@ function notaEntregaDeDireccion(p){
   }
   return null;
 }
-function urlMapsOrden(p){
+function urlWazeDeMaps(u){ var q = String(u||'').split('query=')[1]; return q ? 'https://waze.com/ul?q='+q+'&navigate=yes' : ''; } function urlMapsOrden(p){
   var dir = String((p && p.dir)||'').trim();
   var comuna = String((p && p.comuna)||'').trim();
   if(/^https?:\/\/\S*(google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(dir)) return dir;
@@ -3109,7 +3109,7 @@ function abrirModal(id){
     var el = document.getElementById('modal-dir');
     var url = urlMapsOrden(p);
     if(url && dirMostrar && dirMostrar !== '(sin dirección registrada)'){
-      el.innerHTML = '<a href="'+url+'" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:700;text-decoration:underline;">🗺️ '+escHtml(dirMostrar)+'</a>';
+      el.innerHTML = '<a href="'+url+'" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:700;text-decoration:underline;">🗺️ '+escHtml(dirMostrar)+'</a>'+' <a href="'+urlWazeDeMaps(url)+'" target="_blank" rel="noopener" style="color:#0e7490;font-weight:700;margin-left:8px;">🚧 Waze</a>';
     } else {
       el.textContent = dirMostrar || '(sin dirección)';
     }
@@ -4940,7 +4940,7 @@ function renderComunasDeTipo(items, diaSemana, tipo){
       }
       var urlMapsCard = urlMapsOrden(p);
       var dirHtml = (urlMapsCard)
-        ? '<a class="dir-maps" href="'+urlMapsCard+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">🗺️ '+escHtml(dirMostrar)+'</a>'
+        ? '<a class="dir-maps" href="'+urlMapsCard+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">🗺️ '+escHtml(dirMostrar)+'</a>'+' <a class="dir-maps" href="'+urlWazeDeMaps(urlMapsCard)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">🚧 Waze</a>'
         : escHtml(dirMostrar);
       html+='<div class="paquete-dir">'+dirHtml+(p.tel?' · '+escHtml(p.tel):'')+'</div>';
       html+='<div class="paquete-codigo">'+p.codigo+' <span class="badge '+badgeClass+'">'+badgeTxt+'</span> <span style="font-size:0.65rem;font-weight:700;color:'+((p.tipo||'Principal').toLowerCase()==='ramal'?'var(--naranja)':'var(--azul2)')+';">'+((p.tipo||'Principal').toLowerCase()==='ramal'?'🛣 Ramal':'🏙 Principal')+'</span></div>';
