@@ -4569,7 +4569,7 @@ function mostrarListaRutaOptimizada(){
     var total = p.ordenes.length;
     var todoEntregado = entregadas === total;
     var numCarga = totalParadas - idx;
-    var mapsUrl = 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.dir)+'&travelmode=driving';
+    var mapsUrl = 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.dir)+'&travelmode=driving'; var wazeUrl = 'https://waze.com/ul?q='+encodeURIComponent(p.dir+', Chile')+'&navigate=yes';
 
     // Detectar si es multibulto (mismo folio, misma persona) o entregas distintas en misma calle
     var esMultibulto = total > 1 && p.ordenes.every(function(o){ return claveGrupoOrden(o) === claveGrupoOrden(p.ordenes[0]); });
@@ -4596,7 +4596,7 @@ function mostrarListaRutaOptimizada(){
     }
     html += '</div>';
     if(!todoEntregado){
-      html += '<a href="'+mapsUrl+'" target="_blank" style="background:var(--azul2);color:white;border-radius:8px;padding:8px 10px;font-size:0.72rem;font-weight:700;text-decoration:none;flex-shrink:0;">📍 Nav</a>';
+      html += '<div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0;"><a href="'+mapsUrl+'" target="_blank" style="background:var(--azul2);color:white;border-radius:8px;padding:8px 10px;font-size:0.72rem;font-weight:700;text-decoration:none;flex-shrink:0;">📍 Maps</a><a href="'+wazeUrl+'" target="_blank" style="background:#0e7490;color:white;border-radius:8px;padding:8px 10px;font-size:0.72rem;font-weight:700;text-decoration:none;text-align:center;">🚧 Waze</a></div>';
     } else {
       html += '<div style="color:var(--verde);font-size:1.4rem;flex-shrink:0;">✅</div>';
     }
