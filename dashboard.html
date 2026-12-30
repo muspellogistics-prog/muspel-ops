@@ -986,7 +986,10 @@ const LIQUIDACIONES_ALAS = {
   'septiembre 2026': { ordenes: 1088.5, neto: 2253195, iva: 428107 },
   // Octubre 2026 — liquidación SER XIV y X recibida el 25-11-2026 (1.845 entregas equivalentes, bono de efectividad $0:
   // efectividad J05 84,1% y J06 86,0%). Total bruto a facturar 4.545.336; ALAS descuenta arriendo de vehículo 696.706 -> total a pagar 3.848.630.
-  'octubre 2026': { ordenes: 1845, neto: 3819610, iva: 725726 }
+  'octubre 2026': { ordenes: 1845, neto: 3819610, iva: 725726 },
+  // Noviembre 2026 — liquidación SER XIV y X (1.192 órdenes x 2.070 = 2.467.440 neto, bono de efectividad 0).
+  // Total bruto 2.936.254; ALAS descuenta subarriendo de la camioneta 699.947 -> total a pagar 2.236.307.
+  'noviembre 2026': { ordenes: 1192, neto: 2467440, iva: 468814 }
 };
 function liquidacionAlas(mesTexto){ return LIQUIDACIONES_ALAS[normalizarMes(mesTexto)] || null; }
 // Ingreso neto del mes: el de la liquidación si ya existe; si no, el estimado de Cierres.
@@ -1978,7 +1981,6 @@ function pintarCuentas(desdeInput){
     const totComp=CTA_COMPROMISOS.reduce((a,c)=>a+c.m,0), antesComp=CTA_COMPROMISOS.filter(c=>c.antes).reduce((a,c)=>a+c.m,0), aporteSocio=Math.max(0,antesComp-CTA_SALDO_REAL.monto);
     const html=tj('💼 Saldo real hoy',mp(CTA_SALDO_REAL.monto),'al '+CTA_SALDO_REAL.fecha+', ya pagado el F29 de noviembre','')+
       tj('📌 Pagos hasta el próximo pago de ALAS',mp(totComp),CTA_COMPROMISOS.map(c=>c.n+' '+mp(c.m)+' ('+c.f+')').join(' · '),'rojo')+
-      tj('🤝 Aporte de socio necesario',mp(aporteSocio),'para lo que vence antes del pago de ALAS (Jaime y petróleo); se devuelve cuando llegue el pago','')+
       tj('🏦 Cuenta principal (llega todo)',mp(principal),'próximo pago: liquidación de '+mes+(liq?'':' (estimada)')+', ya sin el arriendo que descuenta ALAS','verde')+
       tj('💰 Utilidades (se aparta primero)',mp(cUti),String(fUt?fUt.pct:0).replace('.',',')+'% del ingreso neto (sin IVA), se aparta primero de todo','verde')+
       tj('🧾 Reserva de impuestos',mp(cImp),'IVA + PPM'+(retencion?' + retención de boletas':''),'rojo')+
