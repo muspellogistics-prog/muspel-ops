@@ -146,6 +146,12 @@
       </div>
       <div class="grid" id="est-cards"></div>
     </div>
+    <div class="panel" id="panel-personas">
+      <div class="titulo-seccion" style="margin-top:0;">👥 Entregas por persona (órdenes entregadas, mes en curso)</div>
+      <div class="panel-nota">Sale del historial de la OPS: cada orden cuenta una sola vez (multibulto = 1). Los bultos van como dato secundario. Aquí queda el conteo diario de cada persona.</div>
+      <div class="grid" id="per-cards"></div>
+      <div id="per-tabla"></div>
+    </div>
     <div class="panel">
       <div class="titulo-seccion" style="margin-top:0;">Últimos días operados</div>
       <table><thead><tr><th>Fecha</th><th class="num">Paquetes</th><th class="num">Órdenes</th><th class="num">Entregadas</th><th class="num">Entreg. WOM</th><th class="num">Efectividad</th><th class="num">Retornos</th><th class="num">Devueltas a ALAS</th><th class="num">Órdenes WOM</th></tr></thead><tbody id="tabla-dias"></tbody></table>
@@ -731,7 +737,84 @@ function pintarPersonal(mesTexto){
   `).join('') || '<tr><td colspan="4" style="text-align:center;color:#94a3b8;">Sin gastos registrados este mes</td></tr>';
 }
 
+// ===== ENTREGAS POR PERSONA (AGREGADO 30-12-2026) =====
+// Cuenta, día por día, las órdenes que entregó cada persona, leyendo el historial de la OPS
+// (columna "repartidor"). Una orden cuenta una vez (multibulto = 1); los bultos van aparte.
+let _perPag = 0;
+function perNombre(r){
+  const t = String(r||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+  if(!t.trim()) return 'Sin asignar';
+  if(t.indexOf('CRISTIAN')>=0 || t.indexOf('PRINCIPAL')>=0) return 'Cristian';
+  if(t.indexOf('JAIME')>=0) return 'Jaime';
+  if(t.indexOf('GRINGO')>=0 || t.indexOf('FELIPE')>=0) return 'Gringo';
+  if(t.indexOf('LUCHIN')>=0 || t.indexOf('OPERATIVO 2')>=0) return 'Luchín';
+  return String(r).trim();
+}
+function perDatos(anio, mesIdx){
+  const raw = window._detalleRaw||[], g = {};
+  raw.slice(1).forEach(row=>{
+    const f = String(row[0]||'').split('-'); if(f.length!==3) return;
+    if(parseInt(f[1],10)-1!==mesIdx || parseInt(f[2],10)!==anio) return;
+    const est = String(row[7]||'').toLowerCase().trim(); if(est!=='entregado' && est!=='retorno') return;
+    const p = perNombre(row[19]), dia = parseInt(f[0],10);
+    let fol = String(row[2]||row[1]||'').trim().replace(/-\d{1,2}(\/\d{1,2})?$/,'');
+    if(String(row[9]||'').toUpperCase().indexOf('WOM')>=0) fol += '|'+String(row[3]||'').toUpperCase()+'|'+String(row[4]||'').toUpperCase();
+    const k = dia+'|'+p+'|'+fol;
+    const o = g[k] = g[k] || {dia, p, ent:true, b:0};
+    o.b++; if(est==='retorno') o.ent = false;
+  });
+  const dias = {}, personas = {};
+  Object.keys(g).forEach(k=>{
+    const o = g[k];
+    const d = dias[o.dia] = dias[o.dia] || {};
+    const c = d[o.p] = d[o.p] || {e:0, t:0, b:0};
+    c.t++; if(o.ent){ c.e++; c.b += o.b; }
+    const x = personas[o.p] = personas[o.p] || {e:0, t:0, b:0, dias:{}};
+    x.t++; if(o.ent){ x.e++; x.b += o.b; x.dias[o.dia] = 1; }
+  });
+  return {dias, personas};
+}
+function perPagina(d){ _perPag = Math.max(0, _perPag + d); pintarPersonas(); }
+function pintarPersonas(){
+  const cards = document.getElementById('per-cards'), tab = document.getElementById('per-tabla');
+  if(!cards || !tab || !window._detalleRaw) return;
+  const hoyC = new Date(), anio = hoyC.getFullYear(), mesIdx = hoyC.getMonth();
+  const {dias, personas} = perDatos(anio, mesIdx);
+  const fijos = ['Cristian','Jaime','Gringo'];
+  const nombres = fijos.concat(Object.keys(personas).filter(n=>fijos.indexOf(n)<0 && personas[n].e>0));
+  const mp = n => '<span class="plata">'+formatoPesos(n)+'</span>';
+  cards.innerHTML = nombres.map(n=>{
+    const x = personas[n] || {e:0, t:0, b:0, dias:{}};
+    const nd = Object.keys(x.dias).length;
+    let sub = nd ? (nd+' día'+(nd===1?'':'s')+' · '+(x.e/nd).toFixed(1).replace('.',',')+' órdenes por día · '+x.b+' bultos') : 'sin entregas este mes';
+    const t = CTA_TRABAJADORES.find(w=>w.repartidor===n);
+    if(t && x.e>0){
+      const pagados = ctaDiasPersona(t, anio, mesIdx).length;
+      const costo = Math.round(pagados*t.valorDia/x.e);
+      sub += '<br>💼 Costo laboral por orden: '+mp(costo)+' ('+pagados+' días × '+formatoPesos(t.valorDia)+' brutos ÷ '+x.e+' órdenes)';
+      if(pagados!==nd) sub += '<br><span style="color:var(--gris);">Solo días de ruta ('+nd+'): '+mp(Math.round(nd*t.valorDia/x.e))+' por orden</span>';
+    }
+    return '<div class="card"><div class="card-label">'+n+'</div><div class="card-value">'+x.e+'</div><div class="card-sub">'+sub+'</div></div>';
+  }).join('');
+  const lista = Object.keys(dias).map(Number).sort((a,b)=>b-a);
+  const POR = 7, paginas = Math.max(1, Math.ceil(lista.length/POR));
+  if(_perPag > paginas-1) _perPag = paginas-1;
+  const vis = lista.slice(_perPag*POR, _perPag*POR+POR);
+  let h = '<div style="overflow-x:auto;"><table><thead><tr><th>Día</th>'+nombres.map(n=>'<th class="num">'+n+'</th>').join('')+'<th class="num">Total</th></tr></thead><tbody>';
+  vis.forEach(d=>{
+    let tot = 0, tt = 0;
+    const celdas = nombres.map(n=>{ const c = dias[d][n]; if(!c) return '<td class="num">—</td>'; tot += c.e; tt += c.t; return '<td class="num">'+c.e+(c.t!==c.e?' <small style="color:var(--gris);">de '+c.t+'</small>':'')+'</td>'; }).join('');
+    h += '<tr><td>'+String(d).padStart(2,'0')+'-'+String(mesIdx+1).padStart(2,'0')+'</td>'+celdas+'<td class="num"><b>'+tot+'</b></td></tr>';
+  });
+  h += '</tbody></table></div>';
+  h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:0.8rem;">'+
+       '<button onclick="perPagina(-1)" '+(_perPag===0?'disabled':'')+' style="padding:6px 12px;">← Días más recientes</button>'+
+       '<span>Página '+(_perPag+1)+' de '+paginas+'</span>'+
+       '<button onclick="perPagina(1)" '+(_perPag>=paginas-1?'disabled':'')+' style="padding:6px 12px;">Días anteriores →</button></div>';
+  tab.innerHTML = h;
+}
 function pintarOperacion(mesTexto){
+  try{ pintarPersonas(); }catch(e){ console.warn('pintarPersonas', e); }
   if(cierres.length === 0) return;
   const ultimo = cierres[cierres.length-1];
   document.getElementById('op-ord-dia').textContent = ultimo.entregadosOrdenes;
@@ -1694,28 +1777,51 @@ const CTA_COMPROMISOS = [
   { n:'Jaime (boleta)', m:600000, f:'23-12', antes:true },
   { n:'Petróleo camioneta (4 cargas)', m:200000, f:'hasta el 29-12', antes:true },
   { n:'Tere (boleta)', m:400000, f:'con el pago de ALAS', antes:false },
-  { n:'Gringo (7 días)', m:161542, f:'31-12', antes:false }
+  { n:'Gringo (7 días)', m:161542, f:'31-12', antes:false, gringo:true } // se recalcula solo con los días reales de la OPS (ver pintarCuentas)
 ];
 // Trabajadores (14-12-2026): apoyo por boleta de prestación de servicios de terceros,
 // 27.230 bruto por día, martes, miércoles y jueves, desde el 09-12-2026.
 // Costo Muspel = bruto. Retención 15,25% (2026) / 16% (2027, confirmar con Marcela).
+// ACTUALIZADO 30-12-2026: Gringo (OP. Gringo en la OPS). Los días pagados salen de las entregas reales
+// que la OPS tiene a su nombre (más los días de inducción, que no tienen órdenes a su nombre).
+// diasSemana solo se usa como estimación en meses que aún no tienen datos reales (ej. 2027).
 const CTA_TRABAJADORES = [
-  { nombre:'Apoyo (boleta de terceros)', valorDia:27230, diasSemana:[2,3,4], desde:'2026-12-09' }
+  { nombre:'Gringo (boleta de terceros)', repartidor:'Gringo', valorDia:27230, diasSemana:[2,3,4], desde:'2026-12-09',
+    diasExtra:['2026-12-09','2026-12-10','2026-12-11','2026-12-12'] }
 ];
 const CTA_RETENCION = { 2026:15.25, 2027:16, 2028:17 };
 // Sueldo de un mes: días trabajados × valor día. Devuelve bruto, retención y líquido.
+// Días pagados de una persona en un mes: reales (OPS + inducción) si el mes ya empezó y hay datos;
+// si no, estimados con los días de la semana pactados.
+function ctaDiasPersona(t, anio, mesIdx){
+  const hoyD = new Date(), pasado = (anio*12+mesIdx) <= (hoyD.getFullYear()*12+hoyD.getMonth());
+  const set = {};
+  if(t.repartidor && pasado){
+    (window._detalleRaw||[]).slice(1).forEach(row=>{
+      const f = String(row[0]||'').split('-'); if(f.length!==3) return;
+      if(parseInt(f[1],10)-1!==mesIdx || parseInt(f[2],10)!==anio) return;
+      if(perNombre(row[19])!==t.repartidor) return;
+      set[parseInt(f[0],10)] = 1;
+    });
+    if(Object.keys(set).length){
+      (t.diasExtra||[]).forEach(s=>{ const d = new Date(s+'T00:00:00'); if(d.getFullYear()===anio && d.getMonth()===mesIdx) set[d.getDate()] = 1; });
+      return Object.keys(set).map(Number).sort((a,b)=>a-b);
+    }
+  }
+  const desde = new Date(t.desde+'T00:00:00'), ult = new Date(anio, mesIdx+1, 0).getDate(), out = [];
+  for(let d=1; d<=ult; d++){
+    const f = new Date(anio, mesIdx, d);
+    if(f < desde) continue;
+    const induccion = (f - desde) < 4*86400000;
+    if(induccion || t.diasSemana.includes(f.getDay())) out.push(d);
+  }
+  return out;
+}
 function ctaSueldoMes(anio, mesIdx){
   let bruto=0, dias=0;
   CTA_TRABAJADORES.forEach(t=>{
-    const desde = new Date(t.desde+'T00:00:00');
-    const ult = new Date(anio, mesIdx+1, 0).getDate();
-    for(let d=1; d<=ult; d++){
-      const f = new Date(anio, mesIdx, d);
-      if(f < desde) continue;
-      // inducción: desde el día de inicio cuenta cada día hábil hasta el sábado de esa semana
-      const induccion = (f - desde) < 4*86400000;
-      if(induccion || t.diasSemana.includes(f.getDay())){ bruto += t.valorDia; dias++; }
-    }
+    const dd = ctaDiasPersona(t, anio, mesIdx);
+    bruto += dd.length*t.valorDia; dias += dd.length;
   });
   const pct = CTA_RETENCION[anio] != null ? CTA_RETENCION[anio] : 17;
   const ret = Math.round(bruto*pct/100);
@@ -1755,6 +1861,12 @@ function ctaMesesDisponibles(){
 }
 function pintarCuentas(desdeInput){
   const tabla = document.getElementById('cta-tabla'); if(!tabla) return;
+  // 30-12-2026: el compromiso de Gringo se calcula con sus días reales de la OPS (antes era un monto fijo de 7 días).
+  try{
+    const gc = CTA_COMPROMISOS.find(c=>c.gringo), gt = CTA_TRABAJADORES.find(w=>w.repartidor==='Gringo');
+    if(gc && gt){ const hy = new Date(), dd = ctaDiasPersona(gt, hy.getFullYear(), hy.getMonth()), br = dd.length*gt.valorDia, pc = CTA_RETENCION[hy.getFullYear()]||17;
+      gc.m = br - Math.round(br*pc/100); gc.n = 'Gringo ('+dd.length+' días)'; }
+  }catch(e){ console.warn('compromiso Gringo', e); }
   const d = ctaCargar(), guard = d.cuentas||{};
   const mp = n => formatoPesos(n);
   // Mes: por defecto la última liquidación de ALAS (la plata que entró o entra este mes)
