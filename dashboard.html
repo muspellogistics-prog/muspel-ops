@@ -789,10 +789,10 @@ function pintarPersonas(){
     let sub = nd ? (nd+' día'+(nd===1?'':'s')+' · '+(x.e/nd).toFixed(1).replace('.',',')+' órdenes por día · '+x.b+' bultos') : 'sin entregas este mes';
     const t = CTA_TRABAJADORES.find(w=>w.repartidor===n);
     if(t && x.e>0){
-      const pagados = ctaDiasPersona(t, anio, mesIdx).length;
-      const costo = Math.round(pagados*t.valorDia/x.e);
-      sub += '<br>💼 Costo laboral por orden: '+mp(costo)+' ('+pagados+' días × '+formatoPesos(t.valorDia)+' brutos ÷ '+x.e+' órdenes)';
-      if(pagados!==nd) sub += '<br><span style="color:var(--gris);">Solo días de ruta ('+nd+'): '+mp(Math.round(nd*t.valorDia/x.e))+' por orden</span>';
+      const pm = ctaPagoMes(t, anio, mesIdx), pagados = pm.dias;
+      const costo = Math.round(pm.bruto/x.e);
+      sub += '<br>💼 Costo laboral por orden: '+mp(costo)+' (pagado '+mp(pm.bruto)+' bruto ÷ '+x.e+' órdenes'+(pm.nuevo?'':' · '+pagados+' días × '+formatoPesos(t.valorDia))+')';
+      if(!pm.nuevo && pagados!==nd) sub += '<br><span style="color:var(--gris);">Solo días de ruta ('+nd+'): '+mp(Math.round(nd*t.valorDia/x.e))+' por orden</span>';
     }
     return '<div class="card"><div class="card-label">'+n+'</div><div class="card-value">'+x.e+'</div><div class="card-sub">'+sub+'</div></div>';
   }).join('');
@@ -1820,11 +1820,28 @@ function ctaDiasPersona(t, anio, mesIdx){
   }
   return out;
 }
+// NUEVO ESQUEMA DE PAGO (acordado 30-12-2026), desde enero 2027: 15.000 pesos por día trabajado + 250 pesos por orden entregada.
+// Con 50 órdenes por día da 27.500 pesos (igual que el pago diario de hoy) y se protege el margen en días flojos.
+// Hasta diciembre 2026 se mantiene el pago por día (valorDia).
+const ESQUEMA_PAGO = { base:15000, porOrden:250, desde:'2027-01-01', ordenesDiaEstimadas:50 };
+// Pago bruto de una persona en un mes: { bruto, dias, ordenes }. Usa órdenes reales de la OPS si el mes ya empezó; si no, estima.
+function ctaPagoMes(t, anio, mesIdx){
+  const dd = ctaDiasPersona(t, anio, mesIdx), dias = dd.length;
+  const nuevo = new Date(anio, mesIdx, 1) >= new Date(ESQUEMA_PAGO.desde+'T00:00:00');
+  let ordenes = 0;
+  if(nuevo){
+    const hoyD = new Date(), pasado = (anio*12+mesIdx) <= (hoyD.getFullYear()*12+hoyD.getMonth());
+    if(pasado && t.repartidor){ try{ const p = perDatos(anio, mesIdx).personas[t.repartidor]; ordenes = p ? p.e : 0; }catch(e){} }
+    else ordenes = dias*ESQUEMA_PAGO.ordenesDiaEstimadas;
+  }
+  const bruto = nuevo ? dias*ESQUEMA_PAGO.base + ordenes*ESQUEMA_PAGO.porOrden : dias*t.valorDia;
+  return { bruto, dias, ordenes, nuevo };
+}
 function ctaSueldoMes(anio, mesIdx){
   let bruto=0, dias=0;
   CTA_TRABAJADORES.forEach(t=>{
-    const dd = ctaDiasPersona(t, anio, mesIdx);
-    bruto += dd.length*t.valorDia; dias += dd.length;
+    const pm = ctaPagoMes(t, anio, mesIdx);
+    bruto += pm.bruto; dias += pm.dias;
   });
   const pct = CTA_RETENCION[anio] != null ? CTA_RETENCION[anio] : 17;
   const ret = Math.round(bruto*pct/100);
@@ -1867,7 +1884,7 @@ function pintarCuentas(desdeInput){
   // 30-12-2026: el compromiso de Gringo se calcula con sus días reales de la OPS (antes era un monto fijo de 7 días).
   try{
     const gc = CTA_COMPROMISOS.find(c=>c.gringo), gt = CTA_TRABAJADORES.find(w=>w.repartidor==='Gringo');
-    if(gc && gt){ const hy = new Date(), dd = ctaDiasPersona(gt, hy.getFullYear(), hy.getMonth()), br = dd.length*gt.valorDia, pc = CTA_RETENCION[hy.getFullYear()]||17;
+    if(gc && gt){ const hy = new Date(), dd = ctaDiasPersona(gt, hy.getFullYear(), hy.getMonth()), br = ctaPagoMes(gt, hy.getFullYear(), hy.getMonth()).bruto, pc = CTA_RETENCION[hy.getFullYear()]||17;
       gc.m = br - Math.round(br*pc/100); gc.n = 'Gringo ('+dd.length+' días)'; }
   }catch(e){ console.warn('compromiso Gringo', e); }
   const d = ctaCargar(), guard = d.cuentas||{};
@@ -1968,7 +1985,7 @@ function pintarCuentas(desdeInput){
   const avisos = [];
   if(!filas.every(x=>x.fijo) && !(fUt&&fUt.autoUtil) && Math.abs(sumaPct-100)>0.001) avisos.push('⚠️ Los % de las cuentas sin monto fijo suman <b>'+String(sumaPct).replace('.',',')+'%</b>. Tienen que sumar 100% para repartir todo.');
   if(sumaFijos > resto) avisos.push('⚠️ Los montos fijos ('+mp(sumaFijos)+') son más que lo que queda después de impuestos ('+mp(resto)+'). Ese mes no alcanza para todo.');
-  if(fSu && fSu.autoSueldo) avisos.push('👥 <b>Sueldos trabajadores</b> se calcula solo: en '+MESES_NOMBRES[hoyC.getMonth()]+' son '+sueldoHoy.dias+' días × '+mp(CTA_TRABAJADORES[0].valorDia)+' = <span class="plata">'+mp(sueldoHoy.bruto)+'</span> bruto. El líquido (<span class="plata">'+mp(sueldoHoy.liq)+'</span>) va a la cuenta Sueldos y la retención (<span class="plata">'+mp(sueldoHoy.ret)+'</span>) a Impuestos, para el F29. Si escribes un monto fijo en Sueldos, se usa ese.');
+  if(fSu && fSu.autoSueldo) avisos.push('👥 <b>Sueldos trabajadores</b> se calcula solo: en '+MESES_NOMBRES[hoyC.getMonth()]+' son '+sueldoHoy.dias+' días trabajados = <span class="plata">'+mp(sueldoHoy.bruto)+'</span> bruto. El líquido (<span class="plata">'+mp(sueldoHoy.liq)+'</span>) va a la cuenta Sueldos y la retención (<span class="plata">'+mp(sueldoHoy.ret)+'</span>) a Impuestos, para el F29. Si escribes un monto fijo en Sueldos, se usa ese.');
   document.getElementById('cta-aviso').innerHTML = avisos.map(a=>'<div class="banner-alerta" style="margin-bottom:8px;">'+a+'</div>').join('') +
     '<div class="panel-nota" style="margin:0;">Después de impuestos quedan <b class="plata">'+mp(resto)+'</b> para repartir'+(sumaFijos?' (montos fijos: <span class="plata">'+mp(sumaFijos)+'</span>; por %: <span class="plata">'+mp(paraPct)+'</span>)':'')+'. <b>Sobra</b> = puedes mover esa plata a otra cuenta que le falte. <b>Falta</b> = transfiere ese monto a esa cuenta.</div>';
   // Tarjetas por cuenta (AGREGADO 19-12-2026): Principal, Impuestos, Sueldos, Operación y Utilidades
